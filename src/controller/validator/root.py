@@ -20,6 +20,8 @@ class View(Protocol):
 
 
 class ValidatorController:
+    """Tells which parts of the text have validation errors or exceed row and column limits."""
+
     def __init__(self, view: View, validator: Validator, limiter: Limiter) -> None:
         self._view = view
         self._validator = validator
@@ -30,10 +32,9 @@ class ValidatorController:
         errors = list(self._validator.validate(text))
 
         for i, row in enumerate(text.splitlines()):
-            if i > self._limiter.rows():
-                errors.append((i, 0, len(row)))
-
-            if len(row) > self._limiter.cols():
-                errors.append((i, self._limiter.cols(), len(row)))
+            if i >= self._limiter.rows():
+                errors.append((i, 0, len(row) - 1))
+            elif len(row) > self._limiter.cols():
+                errors.append((i, self._limiter.cols(), len(row) - 1))
 
         self._view.highlight_errors(errors)

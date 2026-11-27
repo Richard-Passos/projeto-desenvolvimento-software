@@ -5,7 +5,7 @@ from model.shortcut import Shortcut, ShortcutItem
 
 
 class Shortcuts(Protocol):
-    def get(self, key: Shortcut.Key) -> ShortcutItem: ...
+    def get(self, key: Shortcut.Key) -> ShortcutItem | None: ...
 
     def __iter__(self) -> Iterator[ShortcutItem]: ...
 
@@ -17,6 +17,8 @@ class View(Protocol):
 
 
 class ShortcutsController:
+    """Provides shortcut collection and executes the shortcut assigned to a pressed key."""
+
     def __init__(self, view: View, shortcuts: Shortcuts) -> None:
         self._shortcuts = shortcuts
 
@@ -29,4 +31,4 @@ class ShortcutsController:
     def press(self, key: Shortcut.Key) -> None:
         item = self._shortcuts.get(key)
         if item:
-            item.shortcut().command().execute()
+            item.shortcut().execute()

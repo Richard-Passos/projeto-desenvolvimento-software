@@ -5,7 +5,6 @@ from model.path.text import TextPath
 from model.text_file import ReadFailedError
 
 
-# TODO tests
 class View(Protocol):
     def show_error(self, text: str) -> None: ...
     def on_import(self, callback: Callable[[TextPath], str]) -> None: ...
@@ -16,6 +15,8 @@ class TextReader(Protocol):
 
 
 class ImportController:
+    """Import files by reading text and reporting read failures."""
+
     def __init__(self, view: View, reader: TextReader) -> None:
         self._view = view
         self._reader = reader

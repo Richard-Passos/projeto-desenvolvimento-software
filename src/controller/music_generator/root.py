@@ -7,10 +7,11 @@ from model.path import MidiPath
 from model.text_commander import NoMatchError
 
 
-# TODO tests
 class View(Protocol):
     def show_success(self, text: str) -> None: ...
+
     def show_error(self, text: str) -> None: ...
+
     def on_generate(
         self, callback: Callable[[str, MidiPath], MidiFile | None]
     ) -> None: ...
@@ -25,7 +26,7 @@ class Parser(Protocol):
 
 
 class MusicGeneratorController:
-    """Turns the text into a MIDI file."""
+    """Generate MIDI files from text and reports success or invalid message."""
 
     def __init__(self, view: View, parser: Parser, generator: Generator) -> None:
         self._view = view

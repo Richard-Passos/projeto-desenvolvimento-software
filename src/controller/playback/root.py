@@ -5,7 +5,6 @@ from model.midi_file import MidiFile
 from model.playback import LoadFailedError
 
 
-# TODO tests
 class Playback(Protocol):
     def play(self) -> None: ...
 
@@ -27,6 +26,8 @@ class View(Protocol):
 
 
 class PlaybackController:
+    """Handles MIDI playback controls, reporting load failures"""
+
     def __init__(self, view: View, creator: Callable[[MidiFile], Playback]) -> None:
         self._view = view
         self._creator = creator
