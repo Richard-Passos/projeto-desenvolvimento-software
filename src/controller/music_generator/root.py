@@ -40,7 +40,7 @@ class MusicGeneratorController:
         except NoMatchError:
             self._view.show_error(
                 'Não foi possível gerar a música.'
-                'Confira se os comandos estão escritos corretamente.'
+                ' Confira se os comandos estão escritos corretamente.'
             )
             return None
 

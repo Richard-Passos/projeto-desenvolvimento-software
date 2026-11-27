@@ -7,6 +7,7 @@ from model.text_file import ReadFailedError
 
 class View(Protocol):
     def show_error(self, text: str) -> None: ...
+
     def on_import(self, callback: Callable[[TextPath], str]) -> None: ...
 
 
@@ -27,7 +28,8 @@ class ImportController:
             return self._reader.read(path)
         except ReadFailedError:
             self._view.show_error(
-                f'Couldn’t read “{path.name()}”. Try again or choose another file.'
+                f'Não foi possível ler o arquivo “{path.name()}”.'
+                ' Tente novamente ou escolha outro arquivo.'
             )
 
         return ''

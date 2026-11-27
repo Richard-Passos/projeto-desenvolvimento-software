@@ -44,8 +44,8 @@ class PlaybackController:
         except LoadFailedError:
             self._playback = None
             self._view.show_error(
-                f'Não foi possível carregar o arquivo “{file.path()}”. '
-                'Tente novamente ou escolha outro arquivo.'
+                f'Não foi possível carregar o arquivo “{file.path()}”.'
+                ' Tente novamente ou escolha outro arquivo.'
             )
 
     def play(self) -> None:
