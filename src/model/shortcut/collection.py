@@ -31,5 +31,8 @@ class ShortcutCollection:
     def get(self, key: Shortcut.Key) -> ShortcutItem | None:
         return self._items.get(key)
 
+    def __len__(self) -> int:
+        return len(self._items)
+
     def __iter__(self) -> Iterator[ShortcutItem]:
         return iter(self._items.values())

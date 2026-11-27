@@ -30,5 +30,8 @@ class InstrumentCollection:
     def get(self, id: int) -> InstrumentItem | None:
         return self._items.get(id)
 
+    def __len__(self) -> int:
+        return len(self._items)
+
     def __iter__(self) -> Iterator[InstrumentItem]:
         return iter(self._items.values())
