@@ -10,7 +10,6 @@ class Validator(Protocol):
 
 class Limiter(Protocol):
     def rows(self) -> int: ...
-
     def cols(self) -> int: ...
 
 
@@ -26,6 +25,7 @@ class ValidatorController:
         self._view = view
         self._validator = validator
         self._limiter = limiter
+
         view.on_validate(self.validate)
 
     def validate(self, text: str) -> None:
