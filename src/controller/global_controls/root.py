@@ -4,7 +4,6 @@ from typing import Protocol
 from model.bpm import Bpm
 
 type Action = Callable[[], None]
-type OnChange = Callable[[], None]
 
 
 class View(Protocol):
@@ -22,7 +21,7 @@ class MusicControl(Protocol):
 class GlobalControlsController:
     """Displays the current global controls and updates them from the footer buttons."""
 
-    def __init__(self, view: View, control: MusicControl, on_change: OnChange) -> None:
+    def __init__(self, view: View, control: MusicControl, on_change: Action) -> None:
         self._view = view
         self._control = control
         self._on_change = on_change
