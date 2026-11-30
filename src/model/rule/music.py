@@ -5,7 +5,7 @@ from model.command import Command
 from model.note import NoteId
 from utils.type import Match
 
-from .root import Rule
+from .root import PatternMap, Rule
 
 
 class BpmIncreaseRule(Rule):
@@ -30,28 +30,6 @@ class VolumeDoubleRule(Rule):
 
 class RedoRule(Rule):
     PATTERN: str = r'.|\s'
-
-
-class PatternMap[T]:
-    def __init__(self, map: dict[str, T]) -> None:
-        self._pattern: str = r''
-        self._values: dict[str, T] = {}
-
-        for i, (pattern, value) in enumerate(map.items()):
-            group = f'OPTION[{i}]'
-            pattern += f'|(?P<{group}>{pattern})'
-            self._values[group] = value
-        self._pattern = self._pattern[1:]  # Remove the first '|'
-
-    def pattern(self) -> str:
-        return self._pattern
-
-    def value_for(self, match: Match) -> T:
-        for group, value in self._values.items():
-            if match[group] is not None:
-                return value
-
-        raise ValueError('No mapped pattern matched.')
 
 
 class RestRule(Rule):
@@ -100,7 +78,7 @@ class InstrumentAddRule(Rule):
         super().__init__(command_from_match, instruments.pattern())
 
 
-class NoteRule(Rule):
+class NoteAddRule(Rule):
     MAP: ClassVar = {
         'Cb': NoteId.C_FLAT,
         'C': NoteId.C,
