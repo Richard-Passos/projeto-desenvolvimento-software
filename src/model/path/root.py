@@ -22,6 +22,9 @@ class Path(ABC):
     def exists(self) -> bool:
         return self._path.exists()
 
+    def full(self) -> str:
+        return str(self._path)
+
     @abstractmethod
     def extension(self) -> str: ...
 
