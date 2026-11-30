@@ -1,3 +1,3 @@
-from .root import FileDialog
+from .root import FileDialog, FileFormats
 
-__all__ = ['FileDialog']
+__all__ = ['FileDialog', 'FileFormats']
