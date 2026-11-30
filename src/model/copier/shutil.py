@@ -1,5 +1,6 @@
 import shutil
-from pathlib import Path
+
+from model.path import Path
 
 from .root import Copier
 
