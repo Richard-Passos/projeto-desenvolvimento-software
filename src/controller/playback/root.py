@@ -7,29 +7,32 @@ from model.playback import LoadFailedError
 
 class Playback(Protocol):
     def play(self) -> None: ...
-
     def pause(self) -> None: ...
-
     def stop(self) -> None: ...
 
 
 class View(Protocol):
-    def show_error(self, text: str) -> None: ...
-
     def on_load(self, callback: Callable[[MidiFile], None]) -> None: ...
-
     def on_play(self, callback: Callable[[], None]) -> None: ...
-
     def on_pause(self, callback: Callable[[], None]) -> None: ...
-
     def on_stop(self, callback: Callable[[], None]) -> None: ...
+
+
+class Feedback(Protocol):
+    def show_error(self, text: str) -> None: ...
 
 
 class PlaybackController:
     """Handles MIDI playback controls, reporting load failures"""
 
-    def __init__(self, view: View, creator: Callable[[MidiFile], Playback]) -> None:
+    def __init__(
+        self,
+        view: View,
+        feedback: Feedback,
+        creator: Callable[[MidiFile], Playback],
+    ) -> None:
         self._view = view
+        self._feedback = feedback
         self._creator = creator
         self._playback: Playback | None = None
 
@@ -43,7 +46,7 @@ class PlaybackController:
             self._playback = self._creator(file)
         except LoadFailedError:
             self._playback = None
-            self._view.show_error(
+            self._feedback.show_error(
                 f'Não foi possível carregar o arquivo “{file.path()}”.'
                 ' Tente novamente ou escolha outro arquivo.'
             )
@@ -67,6 +70,6 @@ class PlaybackController:
             self._no_playback_error()
 
     def _no_playback_error(self) -> None:
-        self._view.show_error(
+        self._feedback.show_error(
             'Nenhuma música carregada. Gere uma música para usar os controles de reprodução.'
         )
