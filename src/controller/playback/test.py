@@ -4,20 +4,21 @@ from unittest.mock import Mock
 from model.midi_file import MidiFile
 from model.playback import LoadFailedError
 
-from .root import Playback, PlaybackController, View
+from .root import Feedback, Playback, PlaybackController, View
 
 
 # IA Code
 class TestPlaybackController(unittest.TestCase):
     def setUp(self) -> None:
         self._view = Mock(spec=View)
+        self._feedback = Mock(spec=Feedback)
         self._playback = Mock(spec=Playback)
         self._creator = Mock(return_value=self._playback)
 
         self._file = Mock(spec=MidiFile)
         self._file.path.return_value = 'song.mid'
 
-        self._controller = PlaybackController(self._view, self._creator)
+        self._controller = PlaybackController(self._view, self._feedback, self._creator)
 
     def test_registers_the_load_callback(self) -> None:
         self._view.on_load.assert_called_once_with(self._controller.load)
@@ -72,20 +73,20 @@ class TestPlaybackController(unittest.TestCase):
 
     def test_play_without_a_loaded_file_shows_error(self) -> None:
         self._controller.play()
-        self._view.show_error.assert_called_once()
+        self._feedback.show_error.assert_called_once()
 
     def test_pause_without_a_loaded_file_shows_error(self) -> None:
         self._controller.pause()
-        self._view.show_error.assert_called_once()
+        self._feedback.show_error.assert_called_once()
 
     def test_stop_without_a_loaded_file_shows_error(self) -> None:
         self._controller.stop()
-        self._view.show_error.assert_called_once()
+        self._feedback.show_error.assert_called_once()
 
     def test_failed_load_shows_error(self) -> None:
         self._creator.side_effect = LoadFailedError('song.mid')
         self._controller.load(self._file)
-        self._view.show_error.assert_called_once()
+        self._feedback.show_error.assert_called_once()
 
     def test_play_cannot_restart_the_previous_file_after_a_failed_load(self) -> None:
         self._controller.load(self._file)

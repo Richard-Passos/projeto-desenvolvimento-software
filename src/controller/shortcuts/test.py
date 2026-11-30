@@ -15,14 +15,8 @@ class TestShortcutsController(unittest.TestCase):
         self._shortcuts = Mock(spec=Shortcuts)
         self._controller = ShortcutsController(self._view, self._shortcuts)
 
-    def test_registers_shortcuts_as_load_callback(self) -> None:
-        self._view.on_load.assert_called_once_with(self._controller.shortcuts)
-
     def test_registers_press_as_key_press_callback(self) -> None:
         self._view.on_press.assert_called_once_with(self._controller.press)
-
-    def test_returns_provided_shortcuts(self) -> None:
-        self.assertIs(self._controller.shortcuts(), self._shortcuts)
 
     def test_executes_shortcut_assigned_to_pressed_key(self) -> None:
         item = Mock(spec=ShortcutItem)
