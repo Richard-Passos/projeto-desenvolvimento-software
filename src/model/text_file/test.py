@@ -14,11 +14,11 @@ class TestTextFile(unittest.TestCase):
         directory = self.enterClassContext(TemporaryDirectory())
         self._filename = str(pathlib.Path(directory) / 'song.txt')
         self._path = Mock(spec=TextPath)
-        self._path.name.return_value = self._filename
+        self._path.full.return_value = self._filename
         self._file = TextFile(self._path)
 
     def test_accepts_a_txt_file_and_returns_the_given_name(self) -> None:
-        self.assertEqual(self._file.path(), self._filename)
+        self.assertEqual(self._file.path().full(), self._filename)
 
     def test_read_preserves_utf8_text_and_line_endings(self) -> None:
         text = 'music\r\nsecond line\n'

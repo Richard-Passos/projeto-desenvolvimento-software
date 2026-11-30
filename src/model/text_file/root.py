@@ -10,13 +10,13 @@ class TextFile:
     def __init__(self, path: TextPath) -> None:
         self._path = path
 
-    def path(self) -> str:
-        return self._path.name()
+    def path(self) -> TextPath:
+        return self._path
 
     def write(self, text: str) -> bool:
         try:
             with open(
-                self.path(), mode='w', encoding=self.ENCODING, newline=''
+                self._path.full(), mode='w', encoding=self.ENCODING, newline=''
             ) as file:
                 file.write(text)
         except OSError, UnicodeEncodeError:
@@ -27,11 +27,11 @@ class TextFile:
     def read(self) -> str:
         try:
             with open(
-                self.path(), mode='r', encoding=self.ENCODING, newline=''
+                self._path.full(), mode='r', encoding=self.ENCODING, newline=''
             ) as file:
                 return file.read()
         except OSError, UnicodeDecodeError:
-            raise ReadFailedError(self.path())
+            raise ReadFailedError(self._path.full())
 
 
 class ReadFailedError(Error[str]): ...
