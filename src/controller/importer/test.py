@@ -4,18 +4,18 @@ from unittest.mock import Mock
 from model.path.text import TextPath
 from model.text_file import ReadFailedError
 
-from .root import ImportController, TextReader, View
+from .root import ImporterController, TextReader, View
 
 
 # IA Code
-class TestImportController(unittest.TestCase):
+class TestImporterController(unittest.TestCase):
     def setUp(self) -> None:
         self._view = Mock(spec=View)
         self._reader = Mock(spec=TextReader)
         self._path = Mock(spec=TextPath)
         self._path.name.return_value = 'song.txt'
 
-        self._controller = ImportController(self._view, self._reader)
+        self._controller = ImporterController(self._view, self._reader)
 
     def test_registers_load_as_the_import_callback(self) -> None:
         self._view.on_import.assert_called_once_with(self._controller.load)
