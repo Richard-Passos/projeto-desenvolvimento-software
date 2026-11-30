@@ -5,7 +5,7 @@ from model.instrument import Instrument
 from model.octave import Octave
 from model.volume import Volume
 
-from .root import Voice
+from .collection import Voice
 
 
 # IA Code
