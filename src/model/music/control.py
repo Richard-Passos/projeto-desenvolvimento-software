@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from itertools import cycle
 
 from model.bpm import Bpm
 from model.instrument import Instrument
@@ -15,11 +14,10 @@ from .timeline import MusicTimeline
 class MusicControl:
     def __init__(self, music: Music) -> None:
         self._music = music
-        self._cycle = cycle(music.voices())
         self._bpms = Timeline[Bpm](music.bpm())
         self._last_action: Callable[[], None] | None = None
-
-        self.clear_voices()
+        self._index: int = -1
+        self._voices = [VoiceControl(voice) for voice in music.voices()]
 
     def timeline(self) -> MusicTimeline:
         voices = [voice.timeline() for voice in self._voices]
@@ -41,10 +39,7 @@ class MusicControl:
         return self._voices[self._index]
 
     def add_voice(self) -> None:
-        self._index += 1
-
-        if self._index > len(self._voices):
-            self._voices[self._index] = VoiceControl(next(self._cycle))
+        self._index = (self._index + 1) % len(self._voices)
 
     def add_bpm(self, bpm: Bpm) -> None:
         self._bpms.set(self.voice_control().time(), bpm)
@@ -67,13 +62,15 @@ class MusicControl:
         self.clear_action()
 
     def double_volume(self) -> None:
-        voice = self.voice_control().voice()
-        self.voice_control().set_voice(voice.with_(volume=voice.volume().double()))
+        control = self.voice_control()
+        voice = control.voice()
+        control.set_voice(voice.with_(volume=voice.volume().double()))
         self.clear_action()
 
     def halve_volume(self) -> None:
-        voice = self.voice_control().voice()
-        self.voice_control().set_voice(voice.with_(volume=voice.volume().halve()))
+        control = self.voice_control()
+        voice = control.voice()
+        control.set_voice(voice.with_(volume=voice.volume().halve()))
         self.clear_action()
 
     def shift_instrument(self, amount: int) -> None:
@@ -82,18 +79,20 @@ class MusicControl:
         self.clear_action()
 
     def up_octave(self) -> None:
-        voice = self.voice_control().voice()
-        self.voice_control().set_voice(voice.with_(octave=voice.octave().up()))
+        control = self.voice_control()
+        voice = control.voice()
+        control.set_voice(voice.with_(octave=voice.octave().up()))
         self.clear_action()
 
     def down_octave(self) -> None:
-        voice = self.voice_control().voice()
-        self.voice_control().set_voice(voice.with_(octave=voice.octave().down()))
+        control = self.voice_control()
+        voice = control.voice()
+        control.set_voice(voice.with_(octave=voice.octave().down()))
         self.clear_action()
 
     def clear_action(self) -> None:
         self._last_action = None
 
     def clear_voices(self) -> None:
-        self._index: int = -1
+        self._index = -1
         self._voices = [VoiceControl(voice) for voice in self._music.voices()]
