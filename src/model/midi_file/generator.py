@@ -36,7 +36,7 @@ class MidiFileGenerator:
             for start, instrument in voice.instruments():
                 self._add_instrument(channel, start, instrument)
 
-        self._save(path.name())
+        self._save(path.full())
 
         return MidiFile(path, self._duration)
 
@@ -48,7 +48,7 @@ class MidiFileGenerator:
             tracknum=self.TRACK,
             channel=channel,
             time=start,
-            program=instrument,
+            program=instrument.id(),
         )
 
     def _add_note(self, channel: int, start: int, note: Note) -> None:
@@ -58,7 +58,7 @@ class MidiFileGenerator:
             pitch=note.pitch(),
             time=start,
             duration=note.duration(),
-            volume=note.volume(),
+            volume=note.volume().value(),
         )
         self._duration = start + note.duration()
 

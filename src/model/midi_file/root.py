@@ -10,8 +10,8 @@ class MidiFile:
         self._path = path
         self._duration = duration
 
-    def path(self) -> str:
-        return self._path.name()
+    def path(self) -> MidiPath:
+        return self._path
 
     def duration(self) -> float:
         return self._duration

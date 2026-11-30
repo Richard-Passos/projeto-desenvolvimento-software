@@ -16,7 +16,7 @@ class TestMidiFile(unittest.TestCase):
         duration = 2.5
         midi_file = MidiFile(self._path, duration)
 
-        self.assertEqual(midi_file.path(), self._path.name())
+        self.assertEqual(midi_file.path(), self._path)
         self.assertEqual(midi_file.duration(), duration)
 
     def test_rejects_non_positive_durations(self) -> None:
