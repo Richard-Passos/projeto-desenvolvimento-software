@@ -19,16 +19,15 @@ class MusicControl(Protocol):
 
 
 class GlobalControlsController:
-    """Displays the current global controls and updates them from the footer buttons."""
+    """Handles global settings and keeps the view synchronized."""
 
-    def __init__(self, view: View, control: MusicControl, on_change: Action) -> None:
+    def __init__(self, view: View, control: MusicControl) -> None:
         self._view = view
         self._control = control
-        self._on_change = on_change
 
+        self._bpm_change()
         view.on_bpm_decrease(self.decrease_bpm)
         view.on_bpm_increase(self.increase_bpm)
-        self._bpm_change()
 
     def decrease_bpm(self) -> None:
         self._control.decrease_bpm()
@@ -40,4 +39,3 @@ class GlobalControlsController:
 
     def _bpm_change(self) -> None:
         self._view.show_bpm(self._control.bpm().value())
-        self._on_change()

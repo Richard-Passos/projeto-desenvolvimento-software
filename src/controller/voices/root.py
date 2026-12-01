@@ -2,10 +2,11 @@
 from functools import partial
 from typing import Protocol
 
+from model.instrument import InstrumentId
 from model.voice import Voice
 
 type Action = Callable[[], None]
-type SelectInstrument = Callable[[int], None]
+type SelectInstrument = Callable[[InstrumentId], None]
 
 
 class View(Protocol):
@@ -20,7 +21,7 @@ class View(Protocol):
 class VoiceCollection(Protocol):
     def __len__(self) -> int: ...
     def __getitem__(self, index: int) -> Voice: ...
-    def set_instrument(self, index: int, id: int) -> None: ...
+    def set_instrument(self, index: int, id: InstrumentId) -> None: ...
     def increase_volume(self, index: int) -> None: ...
     def decrease_volume(self, index: int) -> None: ...
     def up_octave(self, index: int) -> None: ...
@@ -28,23 +29,21 @@ class VoiceCollection(Protocol):
 
 
 class VoicesController:
-    """Displays each voice and refreshes its row when its settings change."""
+    """Handles voice settings and keeps the view synchronized."""
 
-    def __init__(self, view: View, voices: VoiceCollection, on_change: Action) -> None:
+    def __init__(self, view: View, voices: VoiceCollection) -> None:
         self._view = view
         self._voices = voices
-        self._on_change = on_change
 
         for index in range(len(voices)):
-            voice = index + 1
-            view.on_select_instrument(voice, partial(self.set_instrument, index))
-            view.on_octave_decrease(voice, partial(self.decrease_octave, index))
-            view.on_octave_increase(voice, partial(self.increase_octave, index))
-            view.on_volume_decrease(voice, partial(self.decrease_volume, index))
-            view.on_volume_increase(voice, partial(self.increase_volume, index))
+            view.on_select_instrument(index, partial(self.set_instrument, index))
+            view.on_octave_decrease(index, partial(self.decrease_octave, index))
+            view.on_octave_increase(index, partial(self.increase_octave, index))
+            view.on_volume_decrease(index, partial(self.decrease_volume, index))
+            view.on_volume_increase(index, partial(self.increase_volume, index))
             self._voice_changed(index)
 
-    def set_instrument(self, index: int, instrument_id: int) -> None:
+    def set_instrument(self, index: int, instrument_id: InstrumentId) -> None:
         self._voices.set_instrument(index, instrument_id)
         self._voice_changed(index)
 
@@ -65,5 +64,4 @@ class VoicesController:
         self._voice_changed(index)
 
     def _voice_changed(self, index: int) -> None:
-        self._view.set_voice(index + 1, self._voices[index])
-        self._on_change()
+        self._view.set_voice(index, self._voices[index])

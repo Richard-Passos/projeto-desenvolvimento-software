@@ -55,5 +55,4 @@ class MusicGeneratorController:
             return None
 
         self._feedback.show_success(f'[Música Gerada]: {midi_file.path().name()}')
-
         return midi_file

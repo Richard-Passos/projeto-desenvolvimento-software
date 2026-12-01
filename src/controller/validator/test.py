@@ -38,12 +38,12 @@ class TestValidatorController(unittest.TestCase):
     def test_highlights_the_entire_row_when_it_exceeds_the_row_limit(self) -> None:
         self._controller.validate('A\nB\nCD')
 
-        self._view.highlight_errors.assert_called_once_with([(1, 0, 0), (2, 0, 1)])
+        self._view.highlight_errors.assert_called_once_with([(1, 0, 1), (2, 0, 2)])
 
     def test_highlights_only_the_columns_beyond_the_limit(self) -> None:
         self._controller.validate('ABCDEF')
 
-        self._view.highlight_errors.assert_called_once_with([(0, 4, 5)])
+        self._view.highlight_errors.assert_called_once_with([(0, 4, 6)])
 
     def test_sends_validator_errors_and_both_limit_errors_to_the_view(self) -> None:
         self._validator.validate.return_value = [(0, 1, 1)]
@@ -51,7 +51,7 @@ class TestValidatorController(unittest.TestCase):
         self._controller.validate('A?\nB\nCDEFG')
 
         self._view.highlight_errors.assert_called_once_with(
-            [(0, 1, 1), (1, 0, 0), (2, 0, 4)]
+            [(0, 1, 1), (1, 0, 1), (2, 0, 5)]
         )
 
 
