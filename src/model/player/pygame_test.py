@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pygame
 
@@ -9,15 +9,8 @@ from .pygame import PygamePlayer
 # IA Code
 class TestPygamePlayer(unittest.TestCase):
     def setUp(self) -> None:
-        mixer_patch = patch.object(pygame, 'mixer', autospec=True)
-        self._mixer: Mock = mixer_patch.start()
-        self.addCleanup(mixer_patch.stop)
-
-        self._music: Mock = self._mixer.music
-        self._player: PygamePlayer = PygamePlayer()
-
-    def test_initializes_the_mixer(self) -> None:
-        self._mixer.init.assert_called_once_with()
+        self._music = Mock()
+        self._player = PygamePlayer(self._music)
 
     def test_load_passes_the_path_to_music_and_returns_true(self) -> None:
         path = 'song.mid'

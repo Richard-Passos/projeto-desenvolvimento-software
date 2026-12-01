@@ -4,9 +4,8 @@ from .root import Player
 
 
 class PygamePlayer(Player):
-    def __init__(self) -> None:
-        pygame.mixer.init()
-        self._music = pygame.mixer.music
+    def __init__(self, music: pygame.mixer.music) -> None:
+        self._music = music
 
     def load(self, path: str) -> bool:
         try:
