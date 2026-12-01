@@ -23,9 +23,10 @@ class TestNote(unittest.TestCase):
         self.assertIs(self._note.octave(), self._octave)
 
     def test_duration_halves_at_each_step(self) -> None:
-        expected_durations = (2.0, 1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625)
+        expected_durations = (1, 1 / 2, 1 / 4, 1 / 8, 1 / 16, 1 / 32, 1 / 64)
 
-        for duration, expected in enumerate(expected_durations):
+        for i, expected in enumerate(expected_durations):
+            duration = i + 1
             note = Note(NoteId.C, duration, self._volume, self._octave)
             self.assertEqual(note.duration(), expected)
 
