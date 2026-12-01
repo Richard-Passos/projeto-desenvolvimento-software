@@ -34,7 +34,7 @@ class TestPath(unittest.TestCase):
 
     def test_rejects_an_existing_file_with_a_different_extension(self) -> None:
         with self.assertRaises(InvalidExtensionError):
-            FakePath('song.midi')
+            FakePath('song.mid')
 
 
 if __name__ == '__main__':
