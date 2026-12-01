@@ -1,4 +1,6 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 import midiutil
@@ -13,8 +15,12 @@ from .root import MidiFile
 
 class TestMidiFileGenerator(unittest.TestCase):
     def setUp(self) -> None:
+        self._temp_dir = TemporaryDirectory()
+        self.addCleanup(self._temp_dir.cleanup)
+
         self._path = Mock(spec=MidiPath)
-        self._path.full.return_value = 'test.mid'
+        self._path.full.return_value = str(Path(self._temp_dir.name) / 'test.mid')
+
         self._midi = Mock(spec=midiutil.MIDIFile)
         self._generator = MidiFileGenerator(self._midi)
 
@@ -53,10 +59,9 @@ class TestMidiFileGenerator(unittest.TestCase):
         self._midi.addTempo.assert_called_once_with(MidiFileGenerator.TRACK, 0, 120)
 
     def test_adds_notes(self) -> None:
-        voice = self._voice_with_note()
         music = Mock(spec=MusicTimeline)
         music.bpms.return_value = []
-        music.voices.return_value = [voice]
+        music.voices.return_value = [self._voice_with_note()]
 
         result = self._generator.generate(self._path, music)
 
