@@ -4,7 +4,7 @@ from utils.error import Error
 class TextLimiter:
     """How much text the app accepts: lines, and characters per line."""
 
-    ROWS: int = 16
+    ROWS: int = 4
     COLS: int = 10_000
 
     def __init__(self, rows: int | None = None, cols: int | None = None) -> None:
