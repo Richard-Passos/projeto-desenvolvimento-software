@@ -1,6 +1,6 @@
 from collections.abc import Iterator, Sequence
 
-from model.instrument import Instrument
+from model.instrument import Instrument, InstrumentId
 
 from .root import Voice
 
@@ -12,7 +12,7 @@ class VoiceCollection:
     def voices(self) -> Sequence[Voice]:
         return self._voices
 
-    def set_instrument(self, index: int, id: int) -> None:
+    def set_instrument(self, index: int, id: InstrumentId) -> None:
         voice = self._voices[index]
         self._voices[index] = voice.with_(instrument=Instrument(id))
 
