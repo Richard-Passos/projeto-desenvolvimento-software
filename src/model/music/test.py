@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from model.bpm import Bpm
-from model.voice import Voice
+from model.voice import Voice, VoiceCollection
 
 from .root import Music
 
@@ -11,7 +11,8 @@ from .root import Music
 class TestMusic(unittest.TestCase):
     def setUp(self) -> None:
         self._bpm = Mock(spec=Bpm)
-        self._voices: list[Voice] = [Mock(spec=Voice), Mock(spec=Voice)]
+        self._voices = Mock(spec=VoiceCollection)
+        self._voices.__getitem__ = Mock(spec=Voice)
         self._music = Music(self._bpm, self._voices)
 
     def test_returns_the_given_bpm_and_voices(self) -> None:
@@ -31,7 +32,7 @@ class TestMusic(unittest.TestCase):
 
     def test_with_changes_creates_a_copy_with_new_values(self) -> None:
         bpm = Mock(spec=Bpm)
-        voices = [Mock(spec=Voice)]
+        voices = Mock(spec=VoiceCollection)
         updated = self._music.with_(bpm=bpm, voices=voices)
 
         self.assertIs(updated.bpm(), bpm)
