@@ -13,8 +13,8 @@ class PlaybackState(Enum):
 
 class Playback:
     def __init__(self, file: MidiFile, player: Player) -> None:
-        if not player.load(file.path()):
-            raise LoadFailedError(file.path())
+        if not player.load(file.path().full()):
+            raise LoadFailedError(file.path().full())
 
         self._file = file
         self._player = player
