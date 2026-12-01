@@ -8,7 +8,6 @@ from utils.type import Match
 
 class Rule(Protocol):
     def match(self, text: str) -> Match | None: ...
-
     def command(self) -> Command: ...
 
 
