@@ -1,118 +1,111 @@
-from collections.abc import Callable
 from typing import ClassVar
 
 from model.command import Command
-from model.note import NoteId
-from utils.type import Match
+from model.instrument import InstrumentId
+from model.note import Note, NoteId
 
-from .root import PatternMap, Rule
-
-
-class BpmIncreaseRule(Rule):
-    PATTERN: str = r'>'
+from .root import BasicRule, CreatorRule
 
 
-class BpmDecreaseRule(Rule):
-    PATTERN: str = r'<'
+class BpmIncreaseRule(BasicRule):
+    def pattern(self) -> str:
+        return r'>'
 
 
-class OctaveUpRule(Rule):
-    PATTERN: str = r'[?.]'
+class BpmDecreaseRule(BasicRule):
+    def pattern(self) -> str:
+        return r'<'
 
 
-class OctaveDownRule(Rule):
-    PATTERN: str = r'V'
+class OctaveUpRule(BasicRule):
+    def pattern(self) -> str:
+        return r'[?.]'
 
 
-class VolumeDoubleRule(Rule):
-    PATTERN: str = r' '
+class OctaveDownRule(BasicRule):
+    def pattern(self) -> str:
+        return r'V'
 
 
-class RedoRule(Rule):
-    PATTERN: str = r'.|\s'
+class VolumeDoubleRule(BasicRule):
+    def pattern(self) -> str:
+        return r' '
 
 
-class RestRule(Rule):
-    PATTERN: str = r'\[\d+\]'
-
-    def __init__(
-        self, creator: Callable[[int, Match], Command], pattern: str | None = None
-    ) -> None:
-        pattern = pattern or self.PATTERN
-        pattern = rf'(?P<DURATION>{pattern})'
-
-        def command_from_duration(match: Match) -> Command:
-            return creator(int(match['DURATION']), match)
-
-        super().__init__(command_from_duration, pattern)
+class RedoRule(BasicRule):
+    def pattern(self) -> str:
+        return r'.|\s'
 
 
-class InstrumentShiftRule(Rule):
-    PATTERN: str = r'[2468]'
+class RestRule(CreatorRule[int]):
+    def pattern(self) -> str:
+        return r'\[(?P<DURATION>\d+)\]'
 
-    def __init__(
-        self, creator: Callable[[int, Match], Command], pattern: str | None = None
-    ) -> None:
-        pattern = pattern or self.PATTERN
-        pattern = rf'(?P<INSTRUMENT>{pattern})'
-
-        def command_from_amount(match: Match) -> Command:
-            return creator(int(match['INSTRUMENT']), match)
-
-        super().__init__(command_from_amount, pattern)
+    def command(self) -> Command:
+        match = self._internal_match()
+        duration = int(match['DURATION'])
+        return self._creator(duration)
 
 
-class InstrumentAddRule(Rule):
-    MAP: ClassVar = {'!': 24, ',': 114, '[;13579]': 15}
+class InstrumentShiftRule(CreatorRule[int]):
+    def pattern(self) -> str:
+        return r'(?P<AMOUNT>[2468])'
 
-    def __init__(
-        self,
-        creator: Callable[[int, Match], Command],
-        map: dict[str, int] | None = None,
-    ) -> None:
-        instruments = PatternMap(map or self.MAP)
-
-        def command_from_match(match: Match) -> Command:
-            return creator(instruments.value_for(match), match)
-
-        super().__init__(command_from_match, instruments.pattern())
+    def command(self) -> Command:
+        match = self._internal_match()
+        amount = int(match['AMOUNT'])
+        return self._creator(amount)
 
 
-class NoteAddRule(Rule):
+class InstrumentAddRule(CreatorRule[InstrumentId]):
     MAP: ClassVar = {
-        'Cb': NoteId.C_FLAT,
-        'C': NoteId.C,
-        'C#': NoteId.C_SHARP,
-        'Db': NoteId.D_FLAT,
-        'D': NoteId.D,
-        'D#': NoteId.D_SHARP,
-        'Eb': NoteId.E_FLAT,
-        'E': NoteId.E,
-        'E#': NoteId.E_SHARP,
-        'Fb': NoteId.F_FLAT,
-        'F': NoteId.F,
-        'F#': NoteId.F_SHARP,
-        'Gb': NoteId.G_FLAT,
-        'G': NoteId.G,
-        'G#': NoteId.G_SHARP,
-        'Ab': NoteId.A_FLAT,
-        'A': NoteId.A,
-        'A#': NoteId.A_SHARP,
-        'Bb': NoteId.B_FLAT,
-        'B': NoteId.B,
-        'B#': NoteId.B_SHARP,
+        r'!': InstrumentId.TANGO_ACCORDION,
+        r',': InstrumentId.AGOGO,
+        r'[;13579]': InstrumentId.TUBULAR_BELLS,
     }
 
-    def __init__(
-        self,
-        creator: Callable[[NoteId, int, Match], Command],
-        duration_pattern: str,
-        map: dict[str, NoteId] | None = None,
-    ) -> None:
-        notes = PatternMap(map or self.MAP)
-        pattern = rf'(?P<NOTE>{notes.pattern()}):(?P<DURATION>{duration_pattern})'
+    def pattern(self) -> str:
+        ids = r'|'.join(self.MAP)
+        return rf'(?P<ID>{ids})'
 
-        def command_from_note(match: Match) -> Command:
-            return creator(notes.value_for(match), int(match['DURATION']), match)
+    def command(self) -> Command:
+        match = self._internal_match()
+        id = self.MAP[match['ID']]
+        return self._creator(id)
 
-        super().__init__(command_from_note, pattern)
+
+class NoteAddRule(CreatorRule[NoteId, int]):
+    MAP: ClassVar = {
+        r'Cb': NoteId.C_FLAT,
+        r'C': NoteId.C,
+        r'C#': NoteId.C_SHARP,
+        r'Db': NoteId.D_FLAT,
+        r'D': NoteId.D,
+        r'D#': NoteId.D_SHARP,
+        r'Eb': NoteId.E_FLAT,
+        r'E': NoteId.E,
+        r'E#': NoteId.E_SHARP,
+        r'Fb': NoteId.F_FLAT,
+        r'F': NoteId.F,
+        r'F#': NoteId.F_SHARP,
+        r'Gb': NoteId.G_FLAT,
+        r'G': NoteId.G,
+        r'G#': NoteId.G_SHARP,
+        r'Ab': NoteId.A_FLAT,
+        r'A': NoteId.A,
+        r'A#': NoteId.A_SHARP,
+        r'Bb': NoteId.B_FLAT,
+        r'B': NoteId.B,
+        r'B#': NoteId.B_SHARP,
+    }
+
+    def pattern(self) -> str:
+        notes = r'|'.join(self.MAP)
+        duration = rf'[{Note.MIN_DURATION}-{Note.MAX_DURATION}]'
+        return rf'(?P<NOTE>{notes}):(?P<DURATION>{duration})'
+
+    def command(self) -> Command:
+        match = self._internal_match()
+        note = self.MAP[match['NOTE']]
+        duration = int(match['DURATION'])
+        return self._creator(note, duration)
