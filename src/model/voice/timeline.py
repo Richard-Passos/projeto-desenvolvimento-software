@@ -5,6 +5,8 @@ from model.timeline import Timeline
 
 # TODO tests
 class VoiceTimeline:
+    """Represent a voice's notes and instrument changes over time."""
+
     def __init__(
         self, notes: Timeline[Note], instruments: Timeline[Instrument]
     ) -> None:

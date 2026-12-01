@@ -6,7 +6,7 @@ from model.music import MusicTimeline
 
 
 class MusicControl(Protocol):
-    def clear_voices(self) -> None: ...
+    def clear(self) -> None: ...
     def add_voice(self) -> None: ...
     def timeline(self) -> MusicTimeline: ...
 
@@ -16,12 +16,15 @@ class Commander(Protocol):
 
 
 class TextParser:
+    """Convert text into a music timeline by executing its parsed commands."""
+
     def __init__(self, control: MusicControl, commander: Commander) -> None:
         self._control = control
         self._commander = commander
 
     def parse(self, text: str) -> MusicTimeline:
-        self._control.clear_voices()
+        """Parse each line as a voice and return the resulting music timeline."""
+        self._control.clear()
 
         for content in text.splitlines():
             self._control.add_voice()

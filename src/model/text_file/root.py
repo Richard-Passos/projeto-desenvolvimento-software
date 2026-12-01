@@ -25,6 +25,11 @@ class TextFile:
         return True
 
     def read(self) -> str:
+        """Read the file contents.
+
+        Raises:
+            ReadFailedError: If the file cannot be read or decoded.
+        """
         try:
             with open(
                 self._path.full(), mode='r', encoding=self.ENCODING, newline=''

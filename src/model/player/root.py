@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 
 
 class Player(ABC):
+    """Interface for playing audio files."""
+
     @abstractmethod
     def load(self, path: str) -> bool: ...
 

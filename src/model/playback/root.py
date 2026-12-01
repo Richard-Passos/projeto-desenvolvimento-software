@@ -12,7 +12,14 @@ class PlaybackState(Enum):
 
 
 class Playback:
+    """Control MIDI playback and track its current state."""
+
     def __init__(self, file: MidiFile, player: Player) -> None:
+        """Initialize playback with a loaded MIDI file.
+
+        Raises:
+            LoadFailedError: If the player fails to load the MIDI file.
+        """
         if not player.load(file.path().full()):
             raise LoadFailedError(file.path().full())
 
