@@ -30,7 +30,7 @@ class NoteId(IntEnum):
 
 
 class Note:
-    MIN_DURATION: int = 0
+    MIN_DURATION: int = 1
     MAX_DURATION: int = 7
 
     def __init__(

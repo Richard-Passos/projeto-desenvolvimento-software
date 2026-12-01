@@ -20,9 +20,27 @@ class TestVolume(unittest.TestCase):
         with self.assertRaises(VolumeOutOfRangeError):
             Volume(Volume.MAX + 1)
 
+    def test_increase_adds_one_and_preserves_original_value(self) -> None:
+        increased = self._volume.increase()
+        self.assertEqual(increased.value(), self._value + 1)
+        self.assertEqual(self._volume.value(), self._value)
+
+    def test_increase_stops_at_maximum_volume(self) -> None:
+        volume = Volume(Volume.MAX)
+        self.assertEqual(volume.increase().value(), Volume.MAX)
+
+    def test_decrease_subs_one_and_preserves_original_value(self) -> None:
+        decreased = self._volume.decrease()
+        self.assertEqual(decreased.value(), self._value - 1)
+        self.assertEqual(self._volume.value(), self._value)
+
+    def test_decrease_keeps_minimum_volume_at_the_limit(self) -> None:
+        volume = Volume(Volume.MIN)
+        self.assertEqual(volume.decrease().value(), Volume.MIN)
+
     def test_double_multiplies_by_step_and_preserves_original_value(self) -> None:
         doubled = self._volume.double()
-        self.assertEqual(doubled.value(), self._value * Volume.STEP)
+        self.assertEqual(doubled.value(), self._value * 2)
         self.assertEqual(self._volume.value(), self._value)
 
     def test_double_stops_at_maximum_volume(self) -> None:
@@ -31,7 +49,7 @@ class TestVolume(unittest.TestCase):
 
     def test_halve_rounds_down_and_preserves_original_value(self) -> None:
         halved = self._volume.halve()
-        self.assertEqual(halved.value(), self._value // Volume.STEP)
+        self.assertEqual(halved.value(), self._value // 2)
         self.assertEqual(self._volume.value(), self._value)
 
     def test_halve_keeps_minimum_volume_at_the_limit(self) -> None:

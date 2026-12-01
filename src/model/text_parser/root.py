@@ -5,26 +5,29 @@ from model.command import Command
 from model.music import MusicTimeline
 
 
-class Commander[T](Protocol):
-    def commands(self, text: str) -> Sequence[Command[T]]: ...
-
-
-class TimelineControl(Protocol):
+class MusicControl(Protocol):
+    def clear_voices(self) -> None: ...
     def add_voice(self) -> None: ...
-
     def timeline(self) -> MusicTimeline: ...
 
 
-class TextParser[T: TimelineControl]:
-    def __init__(self, commander: Commander[T]) -> None:
+class Commander(Protocol):
+    def commands(self, text: str) -> Sequence[Command]: ...
+
+
+class TextParser:
+    def __init__(self, control: MusicControl, commander: Commander) -> None:
+        self._control = control
         self._commander = commander
 
-    def parse(self, text: str, control: T) -> MusicTimeline:
+    def parse(self, text: str) -> MusicTimeline:
+        self._control.clear_voices()
+
         for content in text.splitlines():
+            self._control.add_voice()
             commands = self._commander.commands(content)
-            control.add_voice()
 
             for command in commands:
-                command.execute(control)
+                command.execute()
 
-        return control.timeline()
+        return self._control.timeline()

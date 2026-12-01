@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from model.midi_file import MidiFile
+from model.path import MidiPath
 from model.player import Player
 
 from .root import LoadFailedError, Playback, PlaybackState
@@ -10,7 +11,8 @@ from .root import LoadFailedError, Playback, PlaybackState
 # IA Code
 class TestPlayback(unittest.TestCase):
     def setUp(self) -> None:
-        self._path: str = 'song.mid'
+        self._path = Mock(spec=MidiPath)
+        self._path.full.return_value = 'song.mid'
         self._file = Mock(spec=MidiFile)
         self._file.path.return_value = self._path
 
@@ -21,7 +23,7 @@ class TestPlayback(unittest.TestCase):
         self._playback: Playback = Playback(self._file, self._player)
 
     def test_loads_the_file_and_starts_stopped(self) -> None:
-        self._player.load.assert_called_once_with(self._path)
+        self._player.load.assert_called_once_with(self._path.full())
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
         self.assertTrue(self._playback.stopped())
 

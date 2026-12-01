@@ -1,159 +1,111 @@
-import re
+from typing import ClassVar
 
 from model.command import Command
-from model.command.music import (
-    BpmDecreaseCommand,
-    BpmIncreaseCommand,
-    InstrumentAddCommand,
-    InstrumentShiftCommand,
-    MusicControl,
-    NoteAddCommand,
-    OctaveDownCommand,
-    OctaveUpCommand,
-    RedoCommand,
-    RestCommand,
-    VolumeDoubleCommand,
-)
-from model.note import NoteId
-from utils.escape_keys import escape_keys
-from utils.type import Match
+from model.instrument import InstrumentId
+from model.note import Note, NoteId
 
-from .root import Rule
+from .root import BasicRule, CreatorRule
 
 
-# TODO tests
-class BpmRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._map: dict[str, Command[MusicControl]] = {
-            '>': BpmIncreaseCommand(),
-            '<': BpmDecreaseCommand(),
-        }
-        self._pattern = re.compile(rf'(?P<BPM>{escape_keys(self._map)})')
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, match: Match) -> Command[MusicControl]:
-        return self._map[match.group('BPM')]
+class BpmIncreaseRule(BasicRule):
+    def pattern(self) -> str:
+        return r'>'
 
 
-class InstrumentRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._map: dict[str, Command[MusicControl]] = {
-            '!': InstrumentAddCommand(24),
-            ',': InstrumentAddCommand(114),
-            ';': InstrumentAddCommand(15),
-            '1': InstrumentAddCommand(15),
-            '3': InstrumentAddCommand(15),
-            '5': InstrumentAddCommand(15),
-            '7': InstrumentAddCommand(15),
-            '9': InstrumentAddCommand(15),
-        }
-        self._pattern = re.compile(rf'(?P<INSTRUMENT>{escape_keys(self._map)}|\d)')
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, match: Match) -> Command[MusicControl]:
-        key = match.group('INSTRUMENT')
-
-        if key in self._map:
-            return self._map[key]
-
-        value = int(key)
-        return InstrumentShiftCommand(value)
+class BpmDecreaseRule(BasicRule):
+    def pattern(self) -> str:
+        return r'<'
 
 
-class NoteRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._map: dict[str, NoteId] = {
-            'Cb': NoteId.C_FLAT,
-            'C': NoteId.C,
-            'C#': NoteId.C_SHARP,
-            'Db': NoteId.D_FLAT,
-            'D': NoteId.D,
-            'D#': NoteId.D_SHARP,
-            'Eb': NoteId.E_FLAT,
-            'E': NoteId.E,
-            'E#': NoteId.E_SHARP,
-            'Fb': NoteId.F_FLAT,
-            'F': NoteId.F,
-            'F#': NoteId.F_SHARP,
-            'Gb': NoteId.G_FLAT,
-            'G': NoteId.G,
-            'G#': NoteId.G_SHARP,
-            'Ab': NoteId.A_FLAT,
-            'A': NoteId.A,
-            'A#': NoteId.A_SHARP,
-            'Bb': NoteId.B_FLAT,
-            'B': NoteId.B,
-            'B#': NoteId.B_SHARP,
-        }
-        self._pattern = re.compile(
-            rf'(?P<NOTE>{escape_keys(self._map)}):(?P<DURATION>\d)'
-        )
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, match: Match) -> Command[MusicControl]:
-        id = self._map[match.group('NOTE')]
-        duration = int(match.group('DURATION'))
-
-        return NoteAddCommand(id, duration)
+class OctaveUpRule(BasicRule):
+    def pattern(self) -> str:
+        return r'[?.]'
 
 
-class OctaveRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._map: dict[str, Command[MusicControl]] = {
-            '?': OctaveUpCommand(),
-            '.': OctaveUpCommand(),
-            'V': OctaveDownCommand(),
-        }
-        self._pattern = re.compile(rf'(?P<OCTAVE>{escape_keys(self._map)})')
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, match: Match) -> Command[MusicControl]:
-        command = self._map[match.group('OCTAVE')]
-
-        return command
+class OctaveDownRule(BasicRule):
+    def pattern(self) -> str:
+        return r'V'
 
 
-class RedoRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._pattern = re.compile(r'.|\s')
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, _: Match) -> Command[MusicControl]:
-        return RedoCommand()
+class VolumeDoubleRule(BasicRule):
+    def pattern(self) -> str:
+        return r' '
 
 
-class RestRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._pattern = re.compile(r'\[(?P<DURATION>\d+)\]')
-
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
-
-    def command(self, match: Match) -> Command[MusicControl]:
-        duration = int(match.group('DURATION'))
-
-        return RestCommand(duration)
+class RedoRule(BasicRule):
+    def pattern(self) -> str:
+        return r'.|\s'
 
 
-class VolumeRule(Rule[MusicControl]):
-    def __init__(self) -> None:
-        self._map: dict[str, Command[MusicControl]] = {' ': VolumeDoubleCommand()}
-        self._pattern = re.compile(rf'(?P<VOLUME>{escape_keys(self._map)})')
+class RestRule(CreatorRule[int]):
+    def pattern(self) -> str:
+        return r'\[(?P<DURATION>\d+)\]'
 
-    def match(self, text: str) -> Match | None:
-        return self._pattern.match(text)
+    def command(self) -> Command:
+        match = self._internal_match()
+        duration = int(match['DURATION'])
+        return self._creator(duration)
 
-    def command(self, match: Match) -> Command[MusicControl]:
-        command = self._map[match.group('VOLUME')]
 
-        return command
+class InstrumentShiftRule(CreatorRule[int]):
+    def pattern(self) -> str:
+        return r'(?P<AMOUNT>[2468])'
+
+    def command(self) -> Command:
+        match = self._internal_match()
+        amount = int(match['AMOUNT'])
+        return self._creator(amount)
+
+
+class InstrumentAddRule(CreatorRule[InstrumentId]):
+    MAP: ClassVar = {
+        r'!': InstrumentId.TANGO_ACCORDION,
+        r',': InstrumentId.AGOGO,
+        r'[;13579]': InstrumentId.TUBULAR_BELLS,
+    }
+
+    def pattern(self) -> str:
+        ids = r'|'.join(self.MAP)
+        return rf'(?P<ID>{ids})'
+
+    def command(self) -> Command:
+        match = self._internal_match()
+        id = self.MAP[match['ID']]
+        return self._creator(id)
+
+
+class NoteAddRule(CreatorRule[NoteId, int]):
+    MAP: ClassVar = {
+        r'Cb': NoteId.C_FLAT,
+        r'C': NoteId.C,
+        r'C#': NoteId.C_SHARP,
+        r'Db': NoteId.D_FLAT,
+        r'D': NoteId.D,
+        r'D#': NoteId.D_SHARP,
+        r'Eb': NoteId.E_FLAT,
+        r'E': NoteId.E,
+        r'E#': NoteId.E_SHARP,
+        r'Fb': NoteId.F_FLAT,
+        r'F': NoteId.F,
+        r'F#': NoteId.F_SHARP,
+        r'Gb': NoteId.G_FLAT,
+        r'G': NoteId.G,
+        r'G#': NoteId.G_SHARP,
+        r'Ab': NoteId.A_FLAT,
+        r'A': NoteId.A,
+        r'A#': NoteId.A_SHARP,
+        r'Bb': NoteId.B_FLAT,
+        r'B': NoteId.B,
+        r'B#': NoteId.B_SHARP,
+    }
+
+    def pattern(self) -> str:
+        notes = r'|'.join(self.MAP)
+        duration = rf'[{Note.MIN_DURATION}-{Note.MAX_DURATION}]'
+        return rf'(?P<NOTE>{notes}):(?P<DURATION>{duration})'
+
+    def command(self) -> Command:
+        match = self._internal_match()
+        note = self.MAP[match['NOTE']]
+        duration = int(match['DURATION'])
+        return self._creator(note, duration)

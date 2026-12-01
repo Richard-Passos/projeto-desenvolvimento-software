@@ -1,10 +1,10 @@
-from midiutil import MIDIFile
+import midiutil
 
 from model.bpm import Bpm
 from model.instrument import Instrument
 from model.music import MusicTimeline
 from model.note import Note
-from utils.error import OutOfRangeError
+from model.path import MidiPath
 
 from .root import MidiFile
 
@@ -12,19 +12,12 @@ from .root import MidiFile
 # TODO tests
 class MidiFileGenerator:
     TRACK: int = 0
-    MIN_VOICES: int = 0
-    MAX_VOICES: int = 16
 
     def __init__(self) -> None:
-        self._file = MIDIFile()
+        self._file = midiutil.MIDIFile()
         self._duration: float = 0
 
-    def generate(self, path: str, music: MusicTimeline) -> MIDIFile:
-        if not self.MIN_VOICES <= len(music.voices()) <= self.MAX_VOICES:
-            raise VoicesOutOfRangeError(
-                len(music.voices()), self.MIN_VOICES, self.MAX_VOICES
-            )
-
+    def generate(self, path: MidiPath, music: MusicTimeline) -> MidiFile:
         for start, bpm in music.bpms():
             self._add_bpm(start, bpm)
 
@@ -35,8 +28,7 @@ class MidiFileGenerator:
             for start, instrument in voice.instruments():
                 self._add_instrument(channel, start, instrument)
 
-        self._save(path)
-
+        self._save(path.full())
         return MidiFile(path, self._duration)
 
     def _add_bpm(self, start: int, bpm: Bpm) -> None:
@@ -47,7 +39,7 @@ class MidiFileGenerator:
             tracknum=self.TRACK,
             channel=channel,
             time=start,
-            program=instrument,
+            program=instrument.id(),
         )
 
     def _add_note(self, channel: int, start: int, note: Note) -> None:
@@ -57,13 +49,10 @@ class MidiFileGenerator:
             pitch=note.pitch(),
             time=start,
             duration=note.duration(),
-            volume=note.volume(),
+            volume=note.volume().value(),
         )
         self._duration = start + note.duration()
 
     def _save(self, path: str) -> None:
         with open(path, 'wb') as file:
             self._file.writeFile(file)
-
-
-class VoicesOutOfRangeError(OutOfRangeError): ...

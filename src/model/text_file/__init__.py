@@ -1,4 +1,4 @@
-from .error import TextFileError, TextFileErrorCode
-from .root import TextFile
+from .reader import TextFileReader
+from .root import ReadFailedError, TextFile
 
-__all__ = ['TextFile', 'TextFileError', 'TextFileErrorCode']
+__all__ = ['ReadFailedError', 'TextFile', 'TextFileReader']
