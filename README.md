@@ -54,7 +54,7 @@ src/
 ├── controller/  # Coordenação das ações e do fluxo da aplicação
 ├── view/        # Interface gráfica e interação com o usuário
 ├── model/       # Dados, regras musicais e lógica do domínio
-└── lib/         # Recursos e integrações de apoio
+└── utlls/       # Recursos auxliadores
 ```
 
 <img
