@@ -5,7 +5,6 @@ from model.instrument import Instrument
 from model.music import MusicTimeline
 from model.note import Note
 from model.path import MidiPath
-from utils.error import OutOfRangeError
 
 from .root import MidiFile
 
@@ -13,19 +12,12 @@ from .root import MidiFile
 # TODO tests
 class MidiFileGenerator:
     TRACK: int = 0
-    MIN_VOICES: int = 0
-    MAX_VOICES: int = 16
 
     def __init__(self) -> None:
         self._file = midiutil.MIDIFile()
         self._duration: float = 0
 
     def generate(self, path: MidiPath, music: MusicTimeline) -> MidiFile:
-        if not self.MIN_VOICES <= len(music.voices()) <= self.MAX_VOICES:
-            raise VoicesOutOfRangeError(
-                len(music.voices()), self.MIN_VOICES, self.MAX_VOICES
-            )
-
         for start, bpm in music.bpms():
             self._add_bpm(start, bpm)
 
@@ -37,7 +29,6 @@ class MidiFileGenerator:
                 self._add_instrument(channel, start, instrument)
 
         self._save(path.full())
-
         return MidiFile(path, self._duration)
 
     def _add_bpm(self, start: int, bpm: Bpm) -> None:
@@ -65,6 +56,3 @@ class MidiFileGenerator:
     def _save(self, path: str) -> None:
         with open(path, 'wb') as file:
             self._file.writeFile(file)
-
-
-class VoicesOutOfRangeError(OutOfRangeError): ...
