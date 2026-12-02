@@ -25,6 +25,7 @@ class MusicControl:
 
     def timeline(self) -> MusicTimeline:
         voices = [voice.timeline() for voice in self._voices]
+        self._index = -1
         return MusicTimeline(self._bpms, voices)
 
     def rest(self, duration: int) -> None:
@@ -37,6 +38,8 @@ class MusicControl:
             self._last_action()
 
     def bpm(self) -> Bpm:
+        if self._index < 0:
+            return self._music.bpm()
         return self._bpms.get(self.voice_control().time()) or self._music.bpm()
 
     def voice_control(self) -> VoiceControl:
@@ -46,14 +49,18 @@ class MusicControl:
         self._index = (self._index + 1) % len(self._voices)
 
     def add_bpm(self, bpm: Bpm) -> None:
-        self._bpms.set(self.voice_control().time(), bpm)
+        if self._index < 0:
+            self._music = self._music.with_(bpm=bpm)
+            self._bpms.set(0, bpm)
+        else:
+            self._bpms.set(self.voice_control().time(), bpm)
         self.clear_action()
 
     def add_note(self, id: NoteId, duration: int) -> None:
         self.voice_control().add_note(id, duration)
         self._last_action = lambda: self.add_note(id, duration)
 
-    def add_instrument(self, id: InstrumentId) -> None:
+    def add_instrument(self, id: int | InstrumentId) -> None:
         self.voice_control().add_instrument(Instrument(id))
         self.clear_action()
 
@@ -98,4 +105,6 @@ class MusicControl:
 
     def clear_voices(self) -> None:
         self._index = -1
+        self._last_action = None
+        self._bpms = Timeline[Bpm](self._music.bpm())
         self._voices = [VoiceControl(voice) for voice in self._music.voices()]

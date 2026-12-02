@@ -1,0 +1,143 @@
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock
+
+from bootstrap import create_application
+from controller.playback.root import Playback
+from model.midi_file import MidiFile
+from model.music import MusicTimeline
+from model.playback import MusicTimelineEventAdapter, TipoEventoMusical
+
+
+class _MemoryClipboard:
+    def __init__(self) -> None:
+        self.value = ''
+
+    def copiar(self, texto: str) -> None:
+        self.value = texto
+
+    def colar(self) -> str:
+        return self.value
+
+
+class TestBootstrapIntegration(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self._data_dir = Path(self._tmp.name)
+        self._clipboard = _MemoryClipboard()
+        self._played_timelines: list[MusicTimeline] = []
+        self._played_midis: list[MidiFile] = []
+        self._active_playback = Mock(spec=['play', 'pause', 'stop', 'close'])
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _music_creator(self, timeline: MusicTimeline) -> Playback:
+        self._played_timelines.append(timeline)
+        return self._active_playback
+
+    def _midi_creator(self, midi_file: MidiFile) -> Playback:
+        self._played_midis.append(midi_file)
+        return self._active_playback
+
+    def test_wires_ui_play_through_remote_parser_and_fluidsynth_playback(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:2 D:2\nE:2')
+        app.janela.transporte.alterar_bpm(10)
+        app.janela.vozes.solicitar_selecao_voz(1)
+        app.janela.instrumentos.selecionar(40)
+        app.janela.vozes.voz(0).alterar('oitava', 1)
+
+        app.janela.transporte.play()
+
+        self.assertEqual(app.janela.transporte.bpm, 130)
+        self.assertEqual(app.janela.vozes.voz(1).estado.instrumento, 40)
+        self.assertEqual(app.janela.vozes.voz(0).estado.oitava, 5)
+        self.assertEqual(len(self._played_timelines), 1)
+        self._active_playback.play.assert_called_once()
+
+        events = MusicTimelineEventAdapter().convert(self._played_timelines[0])
+        notes = [
+            e for e in events if e.tipo == TipoEventoMusical.TOCAR_NOTA.value
+        ]
+        self.assertEqual([n.nota_midi for n in notes], [72, 64, 74])
+        instruments = [
+            e for e in events if e.tipo == TipoEventoMusical.DEFINIR_INSTRUMENTO.value
+        ]
+        self.assertTrue(any(e.canal == 1 and e.id_midi == 40 for e in instruments))
+
+        app.janela.transporte.pause()
+        self._active_playback.pause.assert_called_once()
+        app.janela.transporte.stop()
+        self._active_playback.stop.assert_called_once()
+        app.close()
+        self._active_playback.close.assert_called_once()
+
+    def test_falls_back_to_pygame_midi_playback_when_soundfont_is_absent(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            soundfont_path=self._data_dir / 'missing.sf2',
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+        )
+        app.janela.definir_texto('C:2')
+
+        app.janela.transporte.play()
+
+        self.assertEqual(len(self._played_midis), 1)
+        self.assertTrue(Path(self._played_midis[0].path().full()).is_file())
+        self._active_playback.play.assert_called_once()
+
+    def test_shortcuts_clipboard_and_text_file_roundtrip(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.teclado_virtual.pressionar('C')
+        app.janela.teclado_virtual.pressionar(':2')
+        self.assertEqual(app.janela.texto(), 'C:2')
+
+        app.janela.editor.solicitar_copia()
+        self.assertEqual(self._clipboard.value, 'C:2')
+        app.janela.editor.solicitar_limpeza()
+        self.assertEqual(app.janela.texto(), '')
+        app.janela.editor.solicitar_colagem()
+        self.assertEqual(app.janela.texto(), 'C:2')
+
+        app.janela.definir_nome_arquivo('demo.txt')
+        app.janela.barra_superior.salvar_txt()
+        app.janela.limpar_texto()
+        app.janela.barra_superior.carregar_txt('demo.txt')
+        self.assertEqual(app.janela.texto(), 'C:2')
+
+        app.janela.barra_superior.exportar_midi()
+        self.assertTrue((self._data_dir / 'demo.mid').is_file())
+
+    def test_repeated_play_after_bpm_change_keeps_global_bpm(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:2 > D:2')
+        app.janela.transporte.play()
+        app.janela.transporte.alterar_bpm(10)
+        self.assertEqual(app.janela.transporte.bpm, 130)
+
+        app.janela.definir_texto('E:2')
+        app.janela.transporte.play()
+        bpms = dict(self._played_timelines[-1].bpms())
+        self.assertEqual({k: v.value() for k, v in bpms.items()}, {0: 130})
+
+
+if __name__ == '__main__':
+    unittest.main()

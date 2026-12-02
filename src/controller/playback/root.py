@@ -90,6 +90,9 @@ class PlaybackController:
         else:
             self._no_playback_error()
 
+    def close(self) -> None:
+        self._release_playback()
+
     def _release_playback(self) -> None:
         if self._playback is None:
             return

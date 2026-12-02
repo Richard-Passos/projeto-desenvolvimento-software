@@ -88,8 +88,13 @@ playback.close()
 </pre>
 
 <p>
-  Para integrar esse player aos controllers, configure <code>PlaybackController</code> com <code>music_creator</code> e passe <code>playback_controller.load_music</code> como <code>on_timeline_generated</code> de <code>MusicGeneratorController</code>. A reprodução de arquivos MIDI continua usando seu próprio criador; a conexão com uma View concreta ainda precisa ser feita pela aplicação.
+  Para executar a interface gráfica integrada aos controllers MVC, defina <code>PYTHONPATH=src</code> (e opcionalmente <code>SOUNDFONT_PATH</code> apontando para um arquivo <code>.sf2</code>; sem SoundFont configurado, a reprodução usa automaticamente o caminho MIDI/PyGame):
 </p>
+
+<pre>
+$env:PYTHONPATH = "src"
+python -m bootstrap
+</pre>
 
 <img
   role='presentation'

@@ -18,6 +18,9 @@ class MidiFileGenerator:
         self._duration: float = 0
 
     def generate(self, path: MidiPath, music: MusicTimeline) -> MidiFile:
+        self._file = midiutil.MIDIFile()
+        self._duration = 0
+
         for start, bpm in music.bpms():
             self._add_bpm(start, bpm)
 
@@ -43,15 +46,16 @@ class MidiFileGenerator:
         )
 
     def _add_note(self, channel: int, start: int, note: Note) -> None:
+        pitch = max(0, min(127, note.id() + 12 * (note.octave().current() - 4)))
         self._file.addNote(
             track=self.TRACK,
             channel=channel,
-            pitch=note.pitch(),
+            pitch=pitch,
             time=start,
             duration=note.duration(),
             volume=note.volume().value(),
         )
-        self._duration = start + note.duration()
+        self._duration = max(self._duration, start + note.duration())
 
     def _save(self, path: str) -> None:
         with open(path, 'wb') as file:
