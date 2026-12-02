@@ -1,6 +1,7 @@
 import unittest
 
 from .root import Octave, OctaveOutOfRangeError
+from utils.error import OutOfRangeError
 
 
 # IA Code
@@ -37,6 +38,13 @@ class TestOctave(unittest.TestCase):
     def test_pitch_adds_the_note_offset_to_the_octave_base_pitch(self) -> None:
         self.assertEqual(self._octave.pitch(0), 60)
         self.assertEqual(self._octave.pitch(7), 67)
+
+    def test_current_aliases_value(self) -> None:
+        self.assertEqual(self._octave.current(), self._octave.value())
+
+    def test_specific_range_error_remains_catchable_as_shared_error(self) -> None:
+        with self.assertRaises(OutOfRangeError):
+            Octave(Octave.MIN - 1)
 
 
 if __name__ == '__main__':

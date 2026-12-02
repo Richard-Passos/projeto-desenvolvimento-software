@@ -1,6 +1,7 @@
 import unittest
 
 from .root import Volume, VolumeOutOfRangeError
+from utils.error import OutOfRangeError
 
 
 # IA Code
@@ -55,6 +56,13 @@ class TestVolume(unittest.TestCase):
     def test_halve_keeps_minimum_volume_at_the_limit(self) -> None:
         volume = Volume(Volume.MIN)
         self.assertEqual(volume.halve().value(), Volume.MIN)
+
+    def test_current_aliases_value(self) -> None:
+        self.assertEqual(self._volume.current(), self._volume.value())
+
+    def test_specific_range_error_remains_catchable_as_shared_error(self) -> None:
+        with self.assertRaises(OutOfRangeError):
+            Volume(Volume.MIN - 1)
 
 
 if __name__ == '__main__':

@@ -15,6 +15,9 @@ class Octave:
     def value(self) -> int:
         return self._value
 
+    def current(self) -> int:
+        return self._value
+
     def up(self) -> Octave:
         return Octave(min(self._value + self.STEP, self.MAX))
 
