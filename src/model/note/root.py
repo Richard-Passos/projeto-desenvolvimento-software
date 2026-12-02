@@ -6,6 +6,8 @@ from utils.error import OutOfRangeError
 
 
 class NoteId(IntEnum):
+    """AI General MIDI note mapping."""
+
     C_FLAT = 59
     C = 60
     C_SHARP = 61
@@ -30,12 +32,19 @@ class NoteId(IntEnum):
 
 
 class Note:
+    """Represent a musical note with pitch, duration, volume, and octave."""
+
     MIN_DURATION: int = 1
     MAX_DURATION: int = 7
 
     def __init__(
         self, id: NoteId, duration: int, volume: Volume, octave: Octave
     ) -> None:
+        """Create a note with the given properties.
+
+        Raises:
+            DurationOutOfRangeError: If the duration is outside the allowed range.
+        """
         if not self.in_range(duration):
             raise DurationOutOfRangeError(
                 duration, self.MIN_DURATION, self.MAX_DURATION
@@ -50,6 +59,7 @@ class Note:
         return self._id.value
 
     def duration(self) -> float:
+        """Return the note duration as a fraction of a semibreve."""
         return 1.0 / 2.0 ** (self._duration - 1)
 
     def volume(self) -> Volume:
@@ -69,6 +79,7 @@ class Note:
         volume: Volume | None = None,
         octave: Octave | None = None,
     ) -> Note:
+        """Return a new note with the specified properties replaced."""
         return Note(
             id=self._id if id is None else id,
             duration=self._duration if duration is None else duration,

@@ -2,10 +2,11 @@ from collections.abc import Callable
 from typing import Protocol
 
 from model.midi_file import MidiFile
-from model.playback import LoadFailedError
+from model.playback import LoadFailedError, PlayerError
 
 
 class Playback(Protocol):
+    def load(self, file: MidiFile) -> None: ...
     def play(self) -> None: ...
     def pause(self) -> None: ...
     def stop(self) -> None: ...
@@ -25,16 +26,10 @@ class Feedback(Protocol):
 class PlaybackController:
     """Handles MIDI playback controls, reporting load failures"""
 
-    def __init__(
-        self,
-        view: View,
-        feedback: Feedback,
-        creator: Callable[[MidiFile], Playback],
-    ) -> None:
+    def __init__(self, view: View, feedback: Feedback, playback: Playback) -> None:
         self._view = view
         self._feedback = feedback
-        self._creator = creator
-        self._playback: Playback | None = None
+        self._playback = playback
 
         view.on_load(self.load)
         view.on_play(self.play)
@@ -43,33 +38,32 @@ class PlaybackController:
 
     def load(self, file: MidiFile) -> None:
         try:
-            self._playback = self._creator(file)
+            self._playback.load(file)
         except LoadFailedError:
-            self._playback = None
             self._feedback.show_error(
                 f'Não foi possível carregar o arquivo “{file.path()}”.'
                 ' Tente novamente ou escolha outro arquivo.'
             )
 
     def play(self) -> None:
-        if self._playback:
+        try:
             self._playback.play()
-        else:
-            self._no_playback_error()
+        except PlayerError:
+            self._player_error('reproduzir')
 
     def pause(self) -> None:
-        if self._playback:
+        try:
             self._playback.pause()
-        else:
-            self._no_playback_error()
+        except PlayerError:
+            self._player_error('pausar')
 
     def stop(self) -> None:
-        if self._playback:
+        try:
             self._playback.stop()
-        else:
-            self._no_playback_error()
+        except PlayerError:
+            self._player_error('parar')
 
-    def _no_playback_error(self) -> None:
+    def _player_error(self, action: str) -> None:
         self._feedback.show_error(
-            'Nenhuma música carregada. Gere uma música para usar os controles de reprodução.'
+            f'Não foi possível {action} a música. Tente novamente.'
         )

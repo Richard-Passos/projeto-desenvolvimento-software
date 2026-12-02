@@ -7,6 +7,8 @@ from model.voice import VoiceTimeline
 
 # TODO tests
 class MusicTimeline:
+    """Represent a music's bpms and voices changes over time."""
+
     def __init__(self, bpms: Timeline[Bpm], voices: Sequence[VoiceTimeline]) -> None:
         self._bpms = bpms
         self._voices = voices

@@ -4,6 +4,8 @@ from model.volume import Volume
 
 
 class Voice:
+    """Represent a musical voice with volume, octave, and instrument settings."""
+
     def __init__(self, volume: Volume, octave: Octave, instrument: Instrument) -> None:
         self._volume = volume
         self._octave = octave
@@ -25,6 +27,7 @@ class Voice:
         octave: Octave | None = None,
         instrument: Instrument | None = None,
     ) -> Voice:
+        """Return a new voice with the specified properties replaced."""
         return Voice(
             volume=self._volume if volume is None else volume,
             octave=self._octave if octave is None else octave,

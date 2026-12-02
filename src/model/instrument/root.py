@@ -1,8 +1,9 @@
 from enum import IntEnum
 
 
-# IA Mapped
 class InstrumentId(IntEnum):
+    """AI General MIDI instrument mapping."""
+
     # Piano
     ACOUSTIC_GRAND_PIANO = 0
     BRIGHT_ACOUSTIC_PIANO = 1
@@ -165,11 +166,13 @@ class InstrumentId(IntEnum):
 
 
 class Instrument:
+    """Represent a musical instrument identified by its General MIDI program number."""
+
     MIN: int = 0
-    MAX: int = len(InstrumentId)
+    MAX: int = len(InstrumentId) - 1
 
     def __init__(self, id: InstrumentId) -> None:
         self._id = id
 
-    def id(self) -> int:
-        return self._id.value
+    def id(self) -> InstrumentId:
+        return self._id

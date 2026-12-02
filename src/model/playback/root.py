@@ -1,7 +1,7 @@
 from enum import Enum, auto
 
 from model.midi_file import MidiFile
-from model.player import Player
+from model.player import Player, PlayerError
 from utils.error import Error
 
 
@@ -12,19 +12,40 @@ class PlaybackState(Enum):
 
 
 class Playback:
-    def __init__(self, file: MidiFile, player: Player) -> None:
-        if not player.load(file.path().full()):
-            raise LoadFailedError(file.path().full())
+    """Control MIDI playback and track its current state."""
 
-        self._file = file
+    def __init__(self, player: Player) -> None:
         self._player = player
+        self._duration: float = 0.0
         self._state: PlaybackState = PlaybackState.STOPPED
 
+    def load(self, file: MidiFile) -> None:
+        """Load the MIDI file and set playback to stopped.
+
+        Raises:
+            LoadFailedError: If the file cannot be loaded.
+        """
+        path = file.path().full()
+
+        try:
+            self._player.load(path)
+        except PlayerError:
+            raise LoadFailedError(path)
+
+        self._duration = file.duration()
+        self._state = PlaybackState.STOPPED
+
     def play(self) -> None:
-        if self.state() is PlaybackState.PLAYING:
+        """Plays the track or unpause a paused track.
+
+        Raises:
+            PlayerError: If the play or unpause request fails.
+        """
+        state = self.state()
+        if state is PlaybackState.PLAYING:
             return
 
-        if self.state() is PlaybackState.PAUSED:
+        if state is PlaybackState.PAUSED:
             self._player.unpause()
         else:
             self._player.play()
@@ -32,6 +53,11 @@ class Playback:
         self._state = PlaybackState.PLAYING
 
     def pause(self) -> None:
+        """Pauses the track if it is playing.
+
+        Raises:
+            PlayerError: If the pause request fails.
+        """
         if self.state() is not PlaybackState.PLAYING:
             return
 
@@ -39,15 +65,19 @@ class Playback:
         self._state = PlaybackState.PAUSED
 
     def stop(self) -> None:
+        """Stops the track.
+
+        Raises:
+            PlayerError: If the stop request fails.
+        """
         self._player.stop()
-        self._position = 0.0
         self._state = PlaybackState.STOPPED
 
     def position(self) -> float:
         return self._player.position()
 
     def duration(self) -> float:
-        return self._file.duration()
+        return self._duration
 
     def playing(self) -> bool:
         return self.state() is PlaybackState.PLAYING
@@ -59,8 +89,8 @@ class Playback:
         return self.state() is PlaybackState.STOPPED
 
     def state(self) -> PlaybackState:
-        ended = self._state is PlaybackState.PLAYING and not self._player.busy()
-        if ended:
+        """Return the current state and detect when the track ends."""
+        if self._state is PlaybackState.PLAYING and not self._player.busy():
             self._state = PlaybackState.STOPPED
 
         return self._state

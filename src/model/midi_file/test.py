@@ -10,7 +10,6 @@ from .root import MidiFile, NonPositiveDurationError
 class TestMidiFile(unittest.TestCase):
     def setUp(self) -> None:
         self._path = Mock(spec=MidiPath)
-        self._path.name.return_value = 'song.midi'
 
     def test_returns_the_given_path_and_duration(self) -> None:
         duration = 2.5

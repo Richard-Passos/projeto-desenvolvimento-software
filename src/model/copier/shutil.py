@@ -6,9 +6,9 @@ from .root import Copier
 
 
 class ShutilCopier(Copier):
-    def copy[T: Path](self, current: T, destiny: T) -> bool:
+    def copy[T: Path](self, source: T, destiny: T) -> bool:
         try:
-            shutil.copyfile(current.full(), destiny.full())
+            shutil.copyfile(source.full(), destiny.full())
         except OSError:
             return False
         return True

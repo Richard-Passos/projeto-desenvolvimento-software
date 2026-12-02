@@ -12,10 +12,17 @@ class Rule(Protocol):
 
 
 class TextCommander:
+    """Convert text into commands by applying matching rules."""
+
     def __init__(self, rules: Sequence[Rule]) -> None:
         self._rules = rules
 
     def commands(self, text: str) -> Sequence[Command]:
+        """Parse text into commands using the first matching rule.
+
+        Raises:
+            NoMatchError: If no rule matches the remaining text.
+        """
         commands: list[Command] = []
 
         while text:

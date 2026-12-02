@@ -2,12 +2,18 @@ from utils.error import Error
 
 
 class TextLimiter:
-    """How much text the app accepts: lines, and characters per line."""
+    """Defines how much text the app accepts: lines, and characters per line."""
 
     ROWS: int = 4
     COLS: int = 10_000
 
     def __init__(self, rows: int | None = None, cols: int | None = None) -> None:
+        """Initialize the text limits.
+
+        Raises:
+            NonPositiveRowsError: If the row limit is not positive.
+            NonPositiveColsError: If the column limit is not positive.
+        """
         self._rows = self.ROWS if rows is None else rows
         self._cols = self.COLS if cols is None else cols
 
@@ -18,6 +24,7 @@ class TextLimiter:
             raise NonPositiveColsError(self._cols)
 
     def fits(self, text: str) -> bool:
+        """Check whether text satisfies the configured line and character limits."""
         lines = text.splitlines()
 
         return len(lines) <= self._rows and all(
