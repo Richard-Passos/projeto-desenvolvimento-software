@@ -70,6 +70,28 @@ class JanelaPrincipalView:
     def definir_nome_arquivo(self, nome: str) -> None:
         self.barra_superior.definir_nome_arquivo(nome)
 
+    def nome_arquivo(self) -> str:
+        return self.barra_superior.nome_arquivo
+
+    def painel_texto_por_alvo(self, alvo: object) -> PainelTextoView:
+        if alvo == 'nome_arquivo':
+            return self.barra_superior.campo_nome
+        return self.editor
+
+    def instrumento_da_voz(self, voz: int) -> int:
+        return self.vozes.voz(voz).estado.instrumento
+
+    def sincronizar_voz(
+        self, voz: int, *, volume: int, oitava: int, instrumento: int
+    ) -> None:
+        self.vozes.voz(voz).sincronizar(
+            volume=volume,
+            oitava=oitava,
+            instrumento=instrumento,
+        )
+        if voz == self.vozes.voz_ativa:
+            self.instrumentos.instrumento_selecionado = instrumento
+
     def definir_status(self, texto: str) -> None:
         self.status = texto
 
@@ -89,6 +111,15 @@ class StaticBackgroundView:
 
     LARGURA_IMAGEM = 1920
     ALTURA_IMAGEM = 1080
+    NOME_ARQUIVO_AREA = Retangulo(55, 99, 968, 31)
+    NOME_ARQUIVO_TEXTO_X = 65
+    ABRIR_TXT_AREA = Retangulo(1034, 95, 41, 41)
+    SALVAR_TXT_AREA = Retangulo(1076, 95, 41, 41)
+    EXPORTAR_MIDI_AREA = Retangulo(1119, 95, 41, 41)
+    EDITOR_TEXTO_AREA = Retangulo(55, 150, 1110, 240)
+    EDITOR_TEXTO_X = 70
+    EDITOR_TEXTO_TOPO = 175
+    EDITOR_LINHA_ALTURA = 42
     TOPO_PRIMEIRA_VOZ = 581
     PASSO_ENTRE_VOZES = 81
     ALTURA_HITBOX_VOZ = 72
@@ -131,14 +162,18 @@ class StaticBackgroundView:
     ) -> str | None:
         return self.hitboxes.nome_em(*self.coordenadas_imagem(x, y, largura, altura))
 
-    def coordenadas_imagem(
-        self, x: float, y: float, largura: int, altura: int
-    ) -> tuple[float, float]:
+    def escala_e_margem(self, largura: int, altura: int) -> tuple[float, float, float]:
         if largura <= 0 or altura <= 0:
             raise ValueError('As dimensões da janela devem ser positivas.')
         escala = min(largura / self.LARGURA_IMAGEM, altura / self.ALTURA_IMAGEM)
         margem_x = (largura - self.LARGURA_IMAGEM * escala) / 2
         margem_y = (altura - self.ALTURA_IMAGEM * escala) / 2
+        return escala, margem_x, margem_y
+
+    def coordenadas_imagem(
+        self, x: float, y: float, largura: int, altura: int
+    ) -> tuple[float, float]:
+        escala, margem_x, margem_y = self.escala_e_margem(largura, altura)
         return ((x - margem_x) / escala, (y - margem_y) / escala)
 
     def contem_painel_instrumentos(self, x: float, y: float) -> bool:
@@ -165,11 +200,11 @@ class StaticBackgroundView:
         barra_superior = self._janela.barra_superior
         transporte = self._janela.transporte
         fixas = (
-            Hitbox('nome_arquivo', Retangulo(55, 99, 968, 31), lambda: None),
-            Hitbox('abrir_txt', Retangulo(1034, 95, 41, 41), barra_superior.carregar_txt),
-            Hitbox('salvar_txt', Retangulo(1076, 95, 41, 41), barra_superior.salvar_txt),
-            Hitbox('exportar_midi', Retangulo(1119, 95, 41, 41), barra_superior.exportar_midi),
-            Hitbox('editor_texto', Retangulo(55, 150, 1110, 240), lambda: None),
+            Hitbox('nome_arquivo', self.NOME_ARQUIVO_AREA, lambda: None),
+            Hitbox('abrir_txt', self.ABRIR_TXT_AREA, barra_superior.carregar_txt),
+            Hitbox('salvar_txt', self.SALVAR_TXT_AREA, barra_superior.salvar_txt),
+            Hitbox('exportar_midi', self.EXPORTAR_MIDI_AREA, barra_superior.exportar_midi),
+            Hitbox('editor_texto', self.EDITOR_TEXTO_AREA, lambda: None),
             Hitbox('copiar_texto', Retangulo(1040, 155, 38, 42), editor.solicitar_copia),
             Hitbox('colar_texto', Retangulo(1080, 155, 38, 42), editor.solicitar_colagem),
             Hitbox('limpar_texto', Retangulo(1120, 155, 38, 42), editor.solicitar_limpeza),

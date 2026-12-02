@@ -1,6 +1,7 @@
 from .clipboard import ClipboardPygame
 from .janela import JanelaPrincipalView
-from .renderizador import ConfiguracaoAplicacao, LoopPygame, RenderizadorPygame
+from .loop import ConfiguracaoAplicacao, LoopPygame
+from .renderizador import RenderizadorPygame
 
 __all__ = [
     'ClipboardPygame',
