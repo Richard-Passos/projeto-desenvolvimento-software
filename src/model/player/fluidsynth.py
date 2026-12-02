@@ -52,10 +52,15 @@ class FluidSynthEventPlayer:
         self._closed = False
 
         try:
-            if driver is None:
+            effective_driver = (
+                self.default_driver()
+                if driver is None and synthesizer is None
+                else driver
+            )
+            if effective_driver is None:
                 self._synth.start()
             else:
-                self._synth.start(driver=driver)
+                self._synth.start(driver=effective_driver)
             soundfont_id = self._synth.sfload(str(self._soundfont_path))
         except (OSError, RuntimeError) as error:
             self._synth.delete()
@@ -143,25 +148,33 @@ class FluidSynthEventPlayer:
             self._dll_directory.close()
             self._dll_directory = None
 
+    @staticmethod
+    def default_driver() -> str | None:
+        if env_driver := os.environ.get("FLUIDSYNTH_DRIVER"):
+            return env_driver
+        if sys.platform == "win32":
+            return "dsound"
+        return None
+
     def _run(self, events: tuple[EventoMusical, ...]) -> None:
-        start_time = time.monotonic()
+        start_time = time.perf_counter()
         for event in events:
             while True:
                 if self._stop_event.is_set():
                     break
                 if self._pause_event.is_set():
-                    paused_at = time.monotonic()
+                    paused_at = time.perf_counter()
                     while self._pause_event.is_set():
                         if self._stop_event.wait(0.05):
                             break
-                    start_time += time.monotonic() - paused_at
+                    start_time += time.perf_counter() - paused_at
                     continue
 
                 delay = event.tempo_em_segundos - (
-                    time.monotonic() - start_time
+                    time.perf_counter() - start_time
                 )
                 if delay > 0:
-                    self._stop_event.wait(min(delay, 0.05))
+                    self._wait_delay(delay)
                     continue
 
                 with self._lock:
@@ -177,6 +190,14 @@ class FluidSynthEventPlayer:
 
         with self._lock:
             self._silence_active()
+
+    def _wait_delay(self, delay: float) -> None:
+        if delay > 0.016:
+            self._stop_event.wait(min(delay - 0.012, 0.04))
+        elif delay > 0.0015:
+            time.sleep(0.0005)
+        else:
+            time.sleep(0)
 
     def _dispatch(self, event: EventoMusical) -> None:
         from model.playback import TipoEventoMusical

@@ -28,8 +28,10 @@ class MusicTimelineFluidSynthPlayback:
         native_library_directory: str | Path | None = None,
         driver: str | None = None,
         player: _EventPlayer | None = None,
+        close_player_on_close: bool = True,
     ) -> None:
         self._events = MusicTimelineEventAdapter().convert(music)
+        self._close_player_on_close = close_player_on_close
         self._player = (
             FluidSynthEventPlayer(
                 soundfont_path,
@@ -53,4 +55,7 @@ class MusicTimelineFluidSynthPlayback:
         self._player.stop()
 
     def close(self) -> None:
-        self._player.close()
+        if self._close_player_on_close:
+            self._player.close()
+        else:
+            self._player.stop()

@@ -168,7 +168,7 @@ class PainelTecladoVirtualView(_EmissorEventos):
         ('lá', 'A'), ('si', 'B'), ('dó', 'C'), ('ré', 'D'), ('mi', 'E'),
         ('fá', 'F'), ('sol', 'G'), ('bemol', 'b'), ('sus', '#'),
         ('SBrv', ':1'), ('Min', ':2'), ('SMin', ':3'), ('Col', ':4'),
-        ('SCol', ':5'), ('Fusa', ':6'), ('SFusa', ':7'), ('pausa', ' '),
+        ('SCol', ':5'), ('Fusa', ':6'), ('SFusa', ':7'), ('pausa', '[1]'),
         ('atrasoini', '['), ('atrasofim', ']'), ('Oit-', 'V'),
         ('Oit+', '?'), ('BPM-', '<'), ('BPM+', '>'),
     )

@@ -39,7 +39,7 @@ from model.music import Music, MusicControl, MusicTimeline
 from model.octave import Octave
 from model.path import MidiPath, Path as AppPath, TextPath
 from model.playback import MusicTimelineFluidSynthPlayback, Playback as MidiPlayback
-from model.player import PygamePlayer
+from model.player import FluidSynthEventPlayer, PygamePlayer
 from model.rule import Rule
 from model.rule.music import (
     BpmDecreaseRule,
@@ -83,6 +83,14 @@ def application_directory() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def resource_directory() -> Path:
+    if getattr(sys, 'frozen', False):
+        meipass = getattr(sys, '_MEIPASS', None)
+        if isinstance(meipass, str):
+            return Path(meipass)
+    return application_directory()
+
+
 def resolve_soundfont(explicit_path: str | Path | None = None) -> Path | None:
     candidates: list[Path] = []
     if explicit_path is not None:
@@ -90,7 +98,61 @@ def resolve_soundfont(explicit_path: str | Path | None = None) -> Path | None:
     if env_path := os.environ.get('SOUNDFONT_PATH'):
         candidates.append(Path(env_path))
     candidates.append(application_directory() / 'GeneralUser-GS' / 'GeneralUser-GS.sf2')
+    candidates.append(resource_directory() / 'GeneralUser-GS' / 'GeneralUser-GS.sf2')
     return next((c for c in candidates if c.is_file()), None)
+
+
+def resolve_fluidsynth_library_dir(
+    explicit_dir: str | Path | None = None,
+) -> Path | None:
+    candidates: list[Path] = []
+    if explicit_dir is not None:
+        candidates.append(Path(explicit_dir))
+    if env_dir := os.environ.get('FLUIDSYNTH_LIB_DIR'):
+        candidates.append(Path(env_dir))
+    candidates.append(
+        application_directory() / 'fluidsynth-v2.6.2-win10-x64-cpp11' / 'bin'
+    )
+    candidates.append(
+        resource_directory() / 'fluidsynth-v2.6.2-win10-x64-cpp11' / 'bin'
+    )
+    return next((c for c in candidates if c.is_dir()), None)
+
+
+class _SharedFluidSynthBackend:
+    """Reuses one FluidSynthEventPlayer across consecutive Play calls."""
+
+    def __init__(
+        self,
+        soundfont_path: Path,
+        native_library_directory: str | Path | None = None,
+        driver: str | None = None,
+    ) -> None:
+        self._soundfont_path = soundfont_path
+        self._native_library_directory = native_library_directory
+        self._driver = driver
+        self._player: FluidSynthEventPlayer | None = None
+
+    def create_playback(self, timeline: MusicTimeline) -> Playback:
+        if self._player is None:
+            self._player = FluidSynthEventPlayer(
+                self._soundfont_path,
+                native_library_directory=self._native_library_directory,
+                driver=self._driver,
+            )
+        else:
+            self._player.stop()
+        return MusicTimelineFluidSynthPlayback(
+            timeline,
+            self._soundfont_path,
+            player=self._player,
+            close_player_on_close=False,
+        )
+
+    def close(self) -> None:
+        if self._player is not None:
+            self._player.close()
+            self._player = None
 
 
 def default_music_rules(control: MusicControl) -> tuple[Rule, ...]:
@@ -171,6 +233,7 @@ class PygameViewBridge(IViewObserver):
         clipboard: Clipboard | None = None,
         use_fluidsynth: bool = False,
         session: SessionStore | None = None,
+        audio_status: str = '',
     ) -> None:
         self._janela = janela
         self._data_directory = data_directory
@@ -219,6 +282,8 @@ class PygameViewBridge(IViewObserver):
         }
         self._janela.definir_observer(self)
         self._restore_session()
+        if not self._janela.status and audio_status:
+            self._janela.definir_status(audio_status)
 
     # --- Feedback & Controller View Protocols ---
     def show_success(self, text: str) -> None: self._janela.definir_status(text)
@@ -412,6 +477,7 @@ class WiredApplication:
     playback: PlaybackController
     importer: ImporterController
     exporter: ExporterController
+    audio_backend: _SharedFluidSynthBackend | None = None
 
     def save_session(self) -> bool:
         return self.bridge.save_session()
@@ -420,7 +486,11 @@ class WiredApplication:
         try:
             self.bridge.save_session()
         finally:
-            self.playback.close()
+            try:
+                self.playback.close()
+            finally:
+                if self.audio_backend is not None:
+                    self.audio_backend.close()
 
 
 def create_application(
@@ -435,12 +505,17 @@ def create_application(
     data_dir = data_directory or (application_directory() / 'dados')
     working_midi = MidiPath(str(data_dir / 'atual.mid'))
 
+    audio_backend: _SharedFluidSynthBackend | None = None
     resolved_sf2 = None if music_playback_creator is not None else resolve_soundfont(soundfont_path)
     if music_playback_creator is None and resolved_sf2 is not None:
-        sf2 = resolved_sf2
-        music_playback_creator = lambda tl: MusicTimelineFluidSynthPlayback(
-            tl, sf2, native_library_directory=native_library_directory
-        )
+        lib_dir = resolve_fluidsynth_library_dir(native_library_directory)
+        audio_backend = _SharedFluidSynthBackend(resolved_sf2, lib_dir)
+        music_playback_creator = audio_backend.create_playback
+        audio_status = f'Áudio: FluidSynth ({resolved_sf2.name})'
+    elif music_playback_creator is not None:
+        audio_status = 'Áudio: FluidSynth ativo.'
+    else:
+        audio_status = 'Áudio: MIDI/Pygame (defina SOUNDFONT_PATH para FluidSynth).'
 
     if midi_playback_creator is None:
 
@@ -465,6 +540,7 @@ def create_application(
         clipboard=clipboard,
         use_fluidsynth=use_fluidsynth,
         session=SessionStore(data_dir / 'session.txt'),
+        audio_status=audio_status,
     )
     playback = PlaybackController(
         bridge, bridge, midi_playback_creator, music_creator=music_playback_creator
@@ -487,6 +563,7 @@ def create_application(
         playback=playback,
         importer=ImporterController(bridge, bridge, TextFileReader()),
         exporter=ExporterController(bridge, bridge, ShutilCopier()),
+        audio_backend=audio_backend,
     )
 
 

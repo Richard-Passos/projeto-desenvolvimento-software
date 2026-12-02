@@ -1,7 +1,8 @@
+import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from bootstrap import create_application
 from controller.playback.root import Playback
@@ -206,6 +207,80 @@ class TestBootstrapIntegration(unittest.TestCase):
 
         self.assertEqual(app.janela.texto(), 'C:3 D:3')
         self.assertTrue(app.janela.editor.tem_selecao())
+
+    def test_shared_fluidsynth_backend_reuses_one_player_until_app_closes(self) -> None:
+        sf2 = self._data_dir / 'soundfont.sf2'
+        sf2.touch()
+        fake_player = Mock()
+        with patch('bootstrap.FluidSynthEventPlayer', return_value=fake_player) as ctor:
+            app = create_application(
+                data_directory=self._data_dir,
+                soundfont_path=sf2,
+                clipboard=self._clipboard,
+                midi_playback_creator=self._midi_creator,
+            )
+            self.assertIn('FluidSynth (soundfont.sf2)', app.janela.status)
+
+            app.janela.definir_texto('C:3')
+            app.janela.transporte.play()
+            app.janela.definir_texto('D:3')
+            app.janela.transporte.play()
+
+            ctor.assert_called_once()
+            self.assertEqual(fake_player.play.call_count, 2)
+            fake_player.stop.assert_called()
+            fake_player.close.assert_not_called()
+
+            app.close()
+            fake_player.close.assert_called_once()
+
+    def test_startup_status_reports_fallback_without_overwriting_corrupted_session(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != 'SOUNDFONT_PATH'}
+        with patch.dict(os.environ, env, clear=True):
+            app = create_application(
+                data_directory=self._data_dir,
+                soundfont_path=self._data_dir / 'missing.sf2',
+                clipboard=self._clipboard,
+                midi_playback_creator=self._midi_creator,
+            )
+            self.assertIn('MIDI/Pygame', app.janela.status)
+
+        (self._data_dir / 'session.txt').write_text('bad', encoding='utf-8')
+        corrupted = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        self.assertEqual(corrupted.janela.status, 'A sessão salva está inválida.')
+
+    def test_virtual_keyboard_rest_inserts_pause_without_doubling_volume(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        for token in ('C', ':3', '[1]', 'D', ':3'):
+            app.janela.teclado_virtual.pressionar(token)
+
+        self.assertEqual(app.janela.texto(), 'C:3[1]D:3')
+        app.janela.transporte.play()
+
+        events = [
+            e
+            for e in MusicTimelineEventAdapter().convert(self._played_timelines[-1])
+            if e.tipo != TipoEventoMusical.DEFINIR_INSTRUMENTO.value
+        ]
+        self.assertEqual(
+            [(e.tempo_em_segundos, e.tipo, e.nota_midi, e.volume) for e in events],
+            [
+                (0.0, TipoEventoMusical.TOCAR_NOTA.value, 60, 100),
+                (0.5, TipoEventoMusical.PARAR_NOTA.value, 60, 100),
+                (1.0, TipoEventoMusical.TOCAR_NOTA.value, 62, 100),
+                (1.5, TipoEventoMusical.PARAR_NOTA.value, 62, 100),
+            ],
+        )
 
 
 if __name__ == '__main__':

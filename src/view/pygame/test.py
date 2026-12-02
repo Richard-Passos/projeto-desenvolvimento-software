@@ -56,11 +56,13 @@ class TestPygameView(unittest.TestCase):
     def test_virtual_keyboard_emits_shortcuts_without_controller_dependency(self) -> None:
         self._janela.teclado_virtual.pressionar('C')
         self._janela.teclado_virtual.pressionar(':4')
+        self._janela.teclado_virtual.pressionar('[1]')
         self.assertEqual(
             self._observer.eventos,
             [
                 ('ATALHO_TECLADO', {'atalho': 'C'}),
                 ('ATALHO_TECLADO', {'atalho': ':4'}),
+                ('ATALHO_TECLADO', {'atalho': '[1]'}),
             ],
         )
 

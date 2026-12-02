@@ -1,7 +1,9 @@
+import os
+import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from model.bpm import Bpm
 from model.instrument import Instrument
@@ -299,6 +301,69 @@ class TestMusicTimelineFluidSynthPlayback(unittest.TestCase):
         self.assertEqual(
             [call[0] for call in synthesizer.calls],
             ['start', 'sfload', 'program', 'noteon', 'noteoff', 'delete'],
+        )
+
+    def test_non_owning_playback_close_stops_without_closing_shared_player(self) -> None:
+        notes = Timeline[Note]()
+        notes.set(0, Note(NoteId.C, 3, Volume(100), Octave(4)))
+        music = MusicTimeline(
+            Timeline(Bpm(120)),
+            [VoiceTimeline(notes, Timeline(Instrument(0)))],
+        )
+        player = Mock()
+        with TemporaryDirectory() as directory:
+            soundfont = Path(directory) / 'test.sf2'
+            soundfont.touch()
+            playback = MusicTimelineFluidSynthPlayback(
+                music,
+                soundfont,
+                player=player,
+                close_player_on_close=False,
+            )
+
+        playback.close()
+
+        player.stop.assert_called_once_with()
+        player.close.assert_not_called()
+
+    def test_default_driver_prefers_dsound_on_windows_and_respects_env(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != 'FLUIDSYNTH_DRIVER'}
+        with patch.dict(os.environ, env, clear=True):
+            with patch('model.player.fluidsynth.sys.platform', 'win32'):
+                self.assertEqual(FluidSynthEventPlayer.default_driver(), 'dsound')
+
+        with patch.dict(os.environ, {'FLUIDSYNTH_DRIVER': 'wasapi'}):
+            self.assertEqual(FluidSynthEventPlayer.default_driver(), 'wasapi')
+
+    def test_event_player_schedules_rapid_sub_50ms_events_promptly(self) -> None:
+        synthesizer = _FakeSynthesizer()
+        events = (
+            EventoMusical(0.0, TipoEventoMusical.TOCAR_NOTA.value, 0, nota_midi=60, volume=90),
+            EventoMusical(0.012, TipoEventoMusical.PARAR_NOTA.value, 0, nota_midi=60),
+            EventoMusical(0.012, TipoEventoMusical.TOCAR_NOTA.value, 0, nota_midi=62, volume=90),
+            EventoMusical(0.024, TipoEventoMusical.PARAR_NOTA.value, 0, nota_midi=62),
+        )
+
+        with TemporaryDirectory() as directory:
+            soundfont = Path(directory) / 'test.sf2'
+            soundfont.touch()
+            player = FluidSynthEventPlayer(soundfont, synthesizer=synthesizer)
+            started = time.perf_counter()
+            thread = player.play(events)
+            thread.join(timeout=1)
+            elapsed = time.perf_counter() - started
+            player.close()
+
+        self.assertFalse(thread.is_alive())
+        self.assertLess(elapsed, 0.15)
+        self.assertEqual(
+            [call[:3] for call in synthesizer.calls if call[0] in ('noteon', 'noteoff')],
+            [
+                ('noteon', 0, 60),
+                ('noteoff', 0, 60),
+                ('noteon', 0, 62),
+                ('noteoff', 0, 62),
+            ],
         )
 
 
