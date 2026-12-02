@@ -1,10 +1,11 @@
+import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from bootstrap import create_application
+from bootstrap import create_application, main
 from controller.playback.root import Playback
 from model.midi_file import MidiFile
 from model.music import MusicTimeline
@@ -281,6 +282,18 @@ class TestBootstrapIntegration(unittest.TestCase):
                 (1.5, TipoEventoMusical.PARAR_NOTA.value, 62, 100),
             ],
         )
+
+    def test_smoke_check_hook_writes_verification_report(self) -> None:
+        report_path = self._data_dir / 'report.json'
+        with patch.dict(
+            os.environ,
+            {'GERADOR_SMOKE_REPORT': str(report_path), 'SOUNDFONT_PATH': ''},
+        ):
+            main()
+
+        self.assertTrue(report_path.is_file())
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        self.assertTrue(report['ok'])
 
 
 if __name__ == '__main__':

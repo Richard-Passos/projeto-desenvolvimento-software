@@ -567,7 +567,41 @@ def create_application(
     )
 
 
+def _run_smoke_check(report_path: Path) -> None:
+    import tempfile
+    import pygame
+    from view.pygame import RenderizadorPygame
+
+    pygame.init()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_application(data_directory=Path(tmp))
+            try:
+                renderizador = RenderizadorPygame(app.janela)
+                app.janela.definir_texto('C:3D:3E:3')
+                renderizador.desenhar(pygame.Surface((1280, 720)))
+                midi = app.music_generator.generate(app.janela.texto())
+                report = {
+                    'ok': midi is not None,
+                    'frozen': bool(getattr(sys, 'frozen', False)),
+                    'fluidsynth_ready': (
+                        app.audio_backend is not None
+                        and app.audio_backend._player is not None
+                    ),
+                }
+            finally:
+                app.close()
+    finally:
+        pygame.quit()
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False), encoding='utf-8'
+    )
+
+
 def main(configuracao: ConfiguracaoAplicacao | None = None) -> None:
+    if smoke_report := os.environ.get('GERADOR_SMOKE_REPORT'):
+        _run_smoke_check(Path(smoke_report))
+        return
     app = create_application()
     LoopPygame(app.janela, configuracao=configuracao, on_close=app.close).executar()
 
