@@ -7,6 +7,7 @@ from typing import Protocol
 from controller.validator.root import Errors
 from model.instrument import InstrumentId
 from model.midi_file import MidiFile
+from model.music import MusicTimeline
 from model.path import MidiPath, Path as AppPath, TextPath
 from model.session import SessionStore
 from model.text_file import TextFile
@@ -17,6 +18,7 @@ from view.root import EventData, IViewObserver
 from .clipboard import ClipboardPygame
 from .editor import PainelTextoView
 from .janela import JanelaPrincipalView
+from .voice_roll import RollBpmTimeline, RollNote
 
 type Action = Callable[[], None]
 type ExportCallback[T: AppPath] = Callable[[T, T], bool]
@@ -50,6 +52,7 @@ class PygameViewBridge(IViewObserver):
         clipboard: Clipboard | None = None,
         use_fluidsynth: bool = False,
         session: SessionStore | None = None,
+        preview_parser: Callable[[str], MusicTimeline | None] | None = None,
         audio_status: str = '',
     ) -> None:
         self._janela = janela
@@ -62,6 +65,7 @@ class PygameViewBridge(IViewObserver):
         self._clipboard: Clipboard = clipboard or ClipboardPygame()
         self._use_fluidsynth = use_fluidsynth
         self._session = session
+        self._preview_parser = preview_parser
         self._current_file: Path | None = None
         self._last_errors: Errors = ()
         self._error_occurred = False
@@ -85,8 +89,8 @@ class PygameViewBridge(IViewObserver):
 
         self._handlers: dict[str, Callable[[EventData], None]] = {
             'PLAY_PRESSIONADO': lambda _: self._handle_play(),
-            'PAUSE_PRESSIONADO': lambda _: self._call(self._on_pause),
-            'STOP_PRESSIONADO': lambda _: self._call(self._on_stop),
+            'PAUSE_PRESSIONADO': lambda _: self._handle_pause(),
+            'STOP_PRESSIONADO': lambda _: self._handle_stop(),
             'BPM_GLOBAL_ALTERADO': self._handle_bpm,
             'VOZ_PAINEL_CLICADA': self._handle_select_voice,
             'VOZ_CLICADA': self._handle_select_voice,
@@ -95,6 +99,7 @@ class PygameViewBridge(IViewObserver):
             'VOLUME_GLOBAL_ALTERADO': lambda d: self._apply_all('volume', int(d.get('delta', 0))),
             'OITAVA_GLOBAL_ALTERADA': lambda d: self._apply_all('oitava', int(d.get('delta', 0))),
             'ATALHO_TECLADO': lambda d: self._janela.inserir_texto_cursor(str(d['atalho'])),
+            'TEXTO_ALTERADO': lambda _: self.refresh_piano_roll(),
             'COPIAR_TEXTO': self._copy_text,
             'COLAR_TEXTO': self._paste_text,
             'LIMPAR_TEXTO': self._clear_text,
@@ -123,6 +128,7 @@ class PygameViewBridge(IViewObserver):
 
     def show_bpm(self, bpm: int) -> None:
         self._janela.transporte.definir_bpm(bpm)
+        self.refresh_piano_roll()
 
     def on_select_instrument(
         self, voice: int, callback: Callable[[InstrumentId], None]
@@ -253,6 +259,7 @@ class PygameViewBridge(IViewObserver):
         }.get(param)
         if actions is not None and delta != 0:
             self._call(actions[delta > 0].get(voz), abs(delta))
+            self.refresh_piano_roll()
 
     def _apply_all(self, parametro: str, delta: int) -> None:
         for voz in range(4):
@@ -277,6 +284,51 @@ class PygameViewBridge(IViewObserver):
         self._janela.definir_status(status)
         return False
 
+    def _timeline_to_roll(
+        self, timeline: MusicTimeline
+    ) -> tuple[tuple[RollNote, ...], RollBpmTimeline]:
+        notes: list[RollNote] = []
+        for voice_index, voice in enumerate(timeline.voices()[:4]):
+            for start, note in voice.notes():
+                notes.append(
+                    RollNote(
+                        voice_index=voice_index,
+                        midi_pitch=max(0, min(127, note.midi_pitch())),
+                        start_beat=float(start),
+                        duration_beats=note.beats(),
+                    )
+                )
+        bpm_tl = RollBpmTimeline.from_points(
+            ((float(beat), bpm.value()) for beat, bpm in timeline.bpms()),
+            default_bpm=self._janela.transporte.bpm,
+        )
+        return tuple(notes), bpm_tl
+
+    def refresh_piano_roll(self) -> None:
+        text = self._janela.texto()
+        if not text.strip():
+            self._janela.atualizar_piano_roll(
+                (),
+                RollBpmTimeline.from_points(
+                    (), default_bpm=self._janela.transporte.bpm
+                ),
+            )
+            return
+        if self._preview_parser is None:
+            return
+        timeline = self._preview_parser(text)
+        if timeline is not None:
+            notes, bpm_tl = self._timeline_to_roll(timeline)
+            self._janela.atualizar_piano_roll(notes, bpm_tl)
+
+    def _handle_pause(self) -> None:
+        self._call(self._on_pause)
+        self._janela.piano_roll.pausar_reproducao()
+
+    def _handle_stop(self) -> None:
+        self._call(self._on_stop)
+        self._janela.piano_roll.parar_reproducao()
+
     def _handle_play(self) -> None:
         text = self._janela.texto()
         if not text.strip():
@@ -290,9 +342,11 @@ class PygameViewBridge(IViewObserver):
         midi_file = self._on_generate(text)
         if midi_file is None:
             return
+        self.refresh_piano_roll()
         if not self._use_fluidsynth and self._on_load is not None:
             self._on_load(midi_file)
         self._call(self._on_play)
+        self._janela.piano_roll.iniciar_reproducao()
 
     @staticmethod
     def _same_path(first: Path, second: Path) -> bool:

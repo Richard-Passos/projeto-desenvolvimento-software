@@ -48,6 +48,7 @@ class LoopPygame:
         pygame.display.set_caption(self.configuracao.titulo)
         relogio = pygame.time.Clock()
         executando = True
+        dt = 0.0
 
         try:
             while executando:
@@ -99,10 +100,11 @@ class LoopPygame:
                     except (OSError, ValueError, RuntimeError, pygame.error) as erro:
                         self.janela.definir_status(f'Entrada inválida: {erro}')
 
+                self.janela.atualizar_relogio_piano_roll(dt)
                 if not self.minimizada:
                     self.renderizador.desenhar(tela)
                     pygame.display.flip()
-                relogio.tick(15 if self.minimizada else self.configuracao.fps)
+                dt = relogio.tick(15 if self.minimizada else self.configuracao.fps) / 1000.0
         finally:
             try:
                 if self._on_close is not None:

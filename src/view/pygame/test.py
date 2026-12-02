@@ -1,3 +1,4 @@
+import pathlib
 import unittest
 
 import pygame
@@ -5,6 +6,13 @@ import pygame
 from view import ApplicationView, EventData, IViewObserver
 from view.pygame.janela import JanelaPrincipalView
 from view.pygame.renderizador import RenderizadorPygame
+from view.pygame.voice_roll import (
+    PainelPianoRollView,
+    RollBpmTimeline,
+    RollNote,
+    RollPlaybackState,
+    VoiceRollRenderer,
+)
 
 
 class _SpyObserver(IViewObserver):
@@ -174,6 +182,97 @@ class TestPygameView(unittest.TestCase):
             self.assertEqual(pos_fim, len('composicao_teste'))
         finally:
             pygame.font.quit()
+
+    def test_voice_roll_renderer_handles_culling_clipping_pitch_order_and_glow(self) -> None:
+        renderer = VoiceRollRenderer()
+        surface = pygame.Surface((320, 120))
+        surface.fill((0, 0, 0))
+        track_rect = pygame.Rect(40, 20, 200, 66)
+
+        offscreen = [
+            RollNote(voice_index=0, midi_pitch=60, start_beat=-10.0, duration_beats=1.0),
+            RollNote(voice_index=0, midi_pitch=64, start_beat=20.0, duration_beats=1.0),
+        ]
+        self.assertEqual(renderer.render_track(surface, track_rect, 0, offscreen, 0.0), 0)
+
+        low_note = RollNote(voice_index=0, midi_pitch=55, start_beat=0.0, duration_beats=1.0)
+        high_note = RollNote(voice_index=0, midi_pitch=75, start_beat=1.5, duration_beats=1.0)
+        rendered = renderer.render_track(
+            surface, track_rect, 0, [low_note, high_note], 0.25
+        )
+        self.assertEqual(rendered, 2)
+        self.assertEqual(surface.get_clip(), surface.get_rect())
+
+        # Pixels outside track_rect must stay black because of set_clip(track_rect)
+        self.assertEqual(surface.get_at((10, 50))[:3], (0, 0, 0))
+        self.assertEqual(surface.get_at((150, 10))[:3], (0, 0, 0))
+
+        # Active note (start=0.0, dur=1.0 at beat=0.25) has bright white-tinted core
+        playhead_x = track_rect.left + VoiceRollRenderer.PLAYHEAD_OFFSET_X
+        active_x = playhead_x + round((0.0 - 0.25) * VoiceRollRenderer.PIXELS_PER_BEAT) + 6
+        inactive_x = playhead_x + round((1.5 - 0.25) * VoiceRollRenderer.PIXELS_PER_BEAT) + 6
+        active_ys = [
+            y for y in range(track_rect.top, track_rect.bottom)
+            if sum(surface.get_at((active_x, y))[:3]) > 350
+        ]
+        inactive_ys = [
+            y for y in range(track_rect.top, track_rect.bottom)
+            if sum(surface.get_at((inactive_x, y))[:3]) > 300
+        ]
+        self.assertTrue(active_ys)
+        self.assertTrue(inactive_ys)
+        # Higher pitch renders closer to track top (smaller Y coordinate)
+        self.assertLess(max(inactive_ys), min(active_ys))
+        # Active note center luminance exceeds inactive color sum due to white core pulse
+        active_peak = max(sum(surface.get_at((active_x, y))[:3]) for y in active_ys)
+        inactive_peak = max(sum(surface.get_at((inactive_x, y))[:3]) for y in inactive_ys)
+        self.assertGreater(active_peak, inactive_peak)
+
+    def test_roll_bpm_timeline_and_piano_roll_scroll_sync_without_jump(self) -> None:
+        timeline = RollBpmTimeline.from_points(((0.0, 120), (2.0, 240)), default_bpm=120)
+        self.assertEqual(timeline.get_at(0.0), 120)
+        self.assertEqual(timeline.get_at(1.99), 120)
+        self.assertEqual(timeline.get_at(2.0), 240)
+        # First 2 beats at 120 BPM take 1.0s; next 2 beats at 240 BPM take 0.5s
+        self.assertAlmostEqual(timeline.seconds_at_beat(2.0), 1.0, places=6)
+        self.assertAlmostEqual(timeline.beat_at_seconds(1.0), 2.0, places=6)
+        self.assertAlmostEqual(timeline.beat_at_seconds(1.5), 4.0, places=6)
+
+        painel = PainelPianoRollView()
+        painel.definir_dados(
+            (RollNote(0, 60, 0.0, 4.0),),
+            timeline,
+        )
+        self.assertEqual(painel.estado(), RollPlaybackState.STOPPED)
+        self.assertEqual(painel.current_beat(), 0.0)
+        self.assertAlmostEqual(
+            painel.scroll_speed_px_per_sec(VoiceRollRenderer.PIXELS_PER_BEAT), 96.0
+        )
+
+        painel.iniciar_reproducao()
+        painel.avancar(1.0)
+        self.assertAlmostEqual(painel.current_beat(), 2.0, places=6)
+        # At beat 2.0, active BPM switches to 240 -> 4 beats/sec -> 192 px/sec
+        self.assertAlmostEqual(
+            painel.scroll_speed_px_per_sec(VoiceRollRenderer.PIXELS_PER_BEAT), 192.0
+        )
+        painel.avancar(0.25)
+        self.assertAlmostEqual(painel.current_beat(), 3.0, places=6)
+
+        painel.pausar_reproducao()
+        painel.avancar(1.0)
+        self.assertAlmostEqual(painel.current_beat(), 3.0, places=6)
+
+        painel.parar_reproducao()
+        self.assertEqual(painel.current_beat(), 0.0)
+        self.assertEqual(painel.estado(), RollPlaybackState.STOPPED)
+
+    def test_voice_roll_module_has_no_model_or_controller_imports(self) -> None:
+        source = pathlib.Path('src/view/pygame/voice_roll.py').read_text(encoding='utf-8')
+        self.assertNotIn('from model', source)
+        self.assertNotIn('import model', source)
+        self.assertNotIn('from controller', source)
+        self.assertNotIn('import controller', source)
 
 
 if __name__ == '__main__':

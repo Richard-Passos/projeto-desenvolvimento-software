@@ -1,3 +1,4 @@
+from collections.abc import Callable, Iterable
 from functools import partial
 from pathlib import Path
 
@@ -13,6 +14,9 @@ from .paineis import (
     PainelTecladoVirtualView,
     PainelVozesView,
 )
+from .voice_roll import PainelPianoRollView, RollBpmTimeline, RollNote
+
+type AudioClockSensor = Callable[[], tuple[bool | None, bool | None, float | None]]
 
 CAMINHO_BACKGROUND = Path(__file__).with_name('Static_Background.png')
 
@@ -28,7 +32,9 @@ class JanelaPrincipalView:
         self.instrumentos = PainelInstrumentosView(observer)
         self.vozes = PainelVozesView(observer)
         self.transporte = PainelReprodutorView(observer)
+        self.piano_roll = PainelPianoRollView()
         self.background = StaticBackgroundView(self)
+        self._audio_clock: AudioClockSensor | None = None
         self.status = ''
 
     def definir_observer(self, observer: Observer) -> None:
@@ -81,6 +87,36 @@ class JanelaPrincipalView:
     def instrumento_da_voz(self, voz: int) -> int:
         return self.vozes.voz(voz).estado.instrumento
 
+    def oitavas_das_vozes(self) -> tuple[int, int, int, int]:
+        return (
+            self.vozes.voz(0).estado.oitava,
+            self.vozes.voz(1).estado.oitava,
+            self.vozes.voz(2).estado.oitava,
+            self.vozes.voz(3).estado.oitava,
+        )
+
+    def definir_relogio_audio(self, sensor: AudioClockSensor | None) -> None:
+        self._audio_clock = sensor
+
+    def atualizar_piano_roll(
+        self,
+        notas: Iterable[RollNote],
+        bpm_timeline: RollBpmTimeline | None = None,
+    ) -> None:
+        self.piano_roll.definir_dados(notas, bpm_timeline)
+
+    def atualizar_relogio_piano_roll(self, dt: float) -> float:
+        playing, paused, pos = (
+            self._audio_clock() if self._audio_clock is not None else (None, None, None)
+        )
+        return self.piano_roll.sincronizar_audio(
+            playing=playing,
+            paused=paused,
+            position_seconds=pos,
+            dt=dt,
+            fallback_bpm=self.transporte.bpm,
+        )
+
     def sincronizar_voz(
         self, voz: int, *, volume: int, oitava: int, instrumento: int
     ) -> None:
@@ -120,6 +156,11 @@ class StaticBackgroundView:
     EDITOR_TEXTO_X = 70
     EDITOR_TEXTO_TOPO = 175
     EDITOR_LINHA_ALTURA = 42
+    VOZ_ROLL_ESQUERDA = 152
+    VOZ_ROLL_LARGURA = 1014
+    VOZ_ROLL_TOPO = 584
+    VOZ_ROLL_PASSO_Y = 77
+    VOZ_ROLL_ALTURA = 66
     TOPO_PRIMEIRA_VOZ = 581
     PASSO_ENTRE_VOZES = 81
     ALTURA_HITBOX_VOZ = 72

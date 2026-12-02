@@ -54,6 +54,33 @@ class MusicTimelineFluidSynthPlayback:
     def stop(self) -> None:
         self._player.stop()
 
+    def position(self) -> float:
+        fn = getattr(self._player, 'position', None)
+        if callable(fn):
+            value = fn()
+            if isinstance(value, (int, float)):
+                return float(value)
+        return 0.0
+
+    def playing(self) -> bool:
+        fn = getattr(self._player, 'playing', None)
+        if callable(fn):
+            value = fn()
+            if isinstance(value, bool):
+                return value
+        return False
+
+    def paused(self) -> bool:
+        fn = getattr(self._player, 'paused', None)
+        if callable(fn):
+            value = fn()
+            if isinstance(value, bool):
+                return value
+        return False
+
+    def stopped(self) -> bool:
+        return not self.playing() and not self.paused()
+
     def close(self) -> None:
         if self._close_player_on_close:
             self._player.close()

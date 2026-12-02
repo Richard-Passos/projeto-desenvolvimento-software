@@ -10,6 +10,7 @@ from controller.playback.root import Playback
 from model.midi_file import MidiFile
 from model.music import MusicTimeline
 from model.playback import MusicTimelineEventAdapter, TipoEventoMusical
+from view import RollPlaybackState
 
 
 class _MemoryClipboard:
@@ -371,6 +372,48 @@ class TestBootstrapIntegration(unittest.TestCase):
         app.janela.barra_superior.campo_nome.solicitar_colagem()
         self.assertEqual(app.janela.barra_superior.nome_arquivo, 'tema_principal')
         self.assertEqual(app.janela.texto(), 'C:3 D:3')
+
+    def test_piano_roll_updates_live_with_text_octaves_and_syncs_playback(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.editor.definir_texto('C:3 D:3\n[2]E:2 > G:4')
+
+        v0 = app.janela.piano_roll.notas_da_voz(0)
+        v1 = app.janela.piano_roll.notas_da_voz(1)
+        self.assertEqual(
+            [(n.midi_pitch, n.start_beat, n.duration_beats) for n in v0],
+            [(60, 0.0, 1.0), (62, 1.0, 1.0)],
+        )
+        self.assertEqual(
+            [(n.midi_pitch, n.start_beat, n.duration_beats) for n in v1],
+            [(64, 2.0, 2.0), (67, 4.0, 0.5)],
+        )
+        self.assertEqual(app.janela.piano_roll.bpm_timeline().get_at(0.0), 120)
+        self.assertEqual(app.janela.piano_roll.bpm_timeline().get_at(4.0), 130)
+
+        app.janela.vozes.voz(0).alterar('oitava', 1)
+        self.assertEqual(
+            [n.midi_pitch for n in app.janela.piano_roll.notas_da_voz(0)],
+            [72, 74],
+        )
+
+        app.janela.transporte.play()
+        self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.PLAYING)
+        app.janela.atualizar_relogio_piano_roll(0.5)
+        self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 1.0, places=5)
+
+        app.janela.transporte.pause()
+        self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.PAUSED)
+        app.janela.atualizar_relogio_piano_roll(0.5)
+        self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 1.0, places=5)
+
+        app.janela.transporte.stop()
+        self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.STOPPED)
+        self.assertEqual(app.janela.piano_roll.current_beat(), 0.0)
 
 
 if __name__ == '__main__':

@@ -52,12 +52,15 @@ from model.rule.music import (
     VolumeDoubleRule,
 )
 from model.session import SessionStore
-from model.text_commander import TextCommander
+from model.text_commander import NoMatchError, TextCommander
 from model.text_file import TextFileReader
 from model.text_limiter import TextLimiter
 from model.text_parser import TextParser
 from model.text_validator import TextValidator
 from model.voice import Voice, VoiceCollection
+from model.voice.control import (
+    NonPositiveDurationError as VoiceNonPositiveDurationError,
+)
 from model.volume import Volume
 from view.pygame import (
     ConfiguracaoAplicacao,
@@ -239,6 +242,16 @@ def create_application(
     voices_collection = default_voices()
     music_control = MusicControl(Music(Bpm(Bpm.DEFAULT), voices_collection))
     rules: Sequence[Rule] = default_music_rules(music_control)
+    text_parser = TextParser(music_control, TextCommander(rules))
+
+    def _preview_timeline(text: str) -> MusicTimeline | None:
+        clipped = '\n'.join(text.splitlines()[: TextLimiter.ROWS])
+        try:
+            return text_parser.parse(clipped)
+        except (NoMatchError, VoiceNonPositiveDurationError):
+            music_control.clear_voices()
+            return None
+
     janela = JanelaPrincipalView()
     use_fluidsynth = music_playback_creator is not None
     bridge = PygameViewBridge(
@@ -250,20 +263,24 @@ def create_application(
         clipboard=clipboard,
         use_fluidsynth=use_fluidsynth,
         session=SessionStore(data_dir / 'session.txt'),
+        preview_parser=_preview_timeline,
         audio_status=audio_status,
     )
     playback = PlaybackController(
         bridge, bridge, midi_playback_creator, music_creator=music_playback_creator
     )
+    janela.definir_relogio_audio(
+        lambda: (playback.is_playing(), playback.is_paused(), playback.position())
+    )
     music_generator = MusicGeneratorController(
         bridge,
         bridge,
         working_midi,
-        TextParser(music_control, TextCommander(rules)),
+        text_parser,
         MidiFileGenerator(),
         on_timeline_generated=playback.load_music if use_fluidsynth else None,
     )
-    return WiredApplication(
+    app = WiredApplication(
         janela=janela,
         bridge=bridge,
         global_controls=GlobalControlsController(bridge, music_control),
@@ -275,6 +292,8 @@ def create_application(
         exporter=ExporterController(bridge, bridge, ShutilCopier()),
         audio_backend=audio_backend,
     )
+    bridge.refresh_piano_roll()
+    return app
 
 
 def _run_smoke_check(report_path: Path) -> None:

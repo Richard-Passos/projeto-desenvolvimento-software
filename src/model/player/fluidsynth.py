@@ -50,6 +50,8 @@ class FluidSynthEventPlayer:
         self._thread: threading.Thread | None = None
         self._active_notes: dict[tuple[int, int], int] = {}
         self._closed = False
+        self._start_perf: float | None = None
+        self._paused_position: float = 0.0
 
         try:
             effective_driver = (
@@ -89,6 +91,8 @@ class FluidSynthEventPlayer:
 
             self._stop_event.clear()
             self._pause_event.clear()
+            self._paused_position = 0.0
+            self._start_perf = time.perf_counter()
             self._thread = threading.Thread(
                 target=self._run,
                 args=(sequence,),
@@ -101,8 +105,14 @@ class FluidSynthEventPlayer:
     def pause(self) -> None:
         self._ensure_open()
         with self._lock:
-            if self._thread is None or not self._thread.is_alive():
+            if (
+                self._thread is None
+                or not self._thread.is_alive()
+                or self._pause_event.is_set()
+            ):
                 return
+            if self._start_perf is not None:
+                self._paused_position = max(0.0, time.perf_counter() - self._start_perf)
             self._pause_event.set()
             self._silence_active(preserve=True)
 
@@ -113,6 +123,7 @@ class FluidSynthEventPlayer:
                 return
             for (channel, pitch), volume in self._active_notes.items():
                 self._synth.noteon(channel, pitch, volume)
+            self._start_perf = time.perf_counter() - self._paused_position
             self._pause_event.clear()
 
     def stop(self) -> None:
@@ -129,7 +140,37 @@ class FluidSynthEventPlayer:
         with self._lock:
             self._silence_active()
             self._thread = None
+            self._start_perf = None
+            self._paused_position = 0.0
             self._stop_event.clear()
+
+    def position(self) -> float:
+        with self._lock:
+            if self._pause_event.is_set():
+                return self._paused_position
+            if (
+                self._thread is None
+                or not self._thread.is_alive()
+                or self._start_perf is None
+            ):
+                return 0.0
+            return max(0.0, time.perf_counter() - self._start_perf)
+
+    def playing(self) -> bool:
+        with self._lock:
+            return (
+                self._thread is not None
+                and self._thread.is_alive()
+                and not self._pause_event.is_set()
+            )
+
+    def paused(self) -> bool:
+        with self._lock:
+            return (
+                self._thread is not None
+                and self._thread.is_alive()
+                and self._pause_event.is_set()
+            )
 
     def close(self) -> None:
         if self._closed:
@@ -157,19 +198,21 @@ class FluidSynthEventPlayer:
         return None
 
     def _run(self, events: tuple[EventoMusical, ...]) -> None:
-        start_time = time.perf_counter()
         for event in events:
             while True:
                 if self._stop_event.is_set():
                     break
                 if self._pause_event.is_set():
-                    paused_at = time.perf_counter()
-                    while self._pause_event.is_set():
-                        if self._stop_event.wait(0.05):
-                            break
-                    start_time += time.perf_counter() - paused_at
+                    if self._stop_event.wait(0.02):
+                        break
                     continue
 
+                with self._lock:
+                    start_time = (
+                        time.perf_counter()
+                        if self._start_perf is None
+                        else self._start_perf
+                    )
                 delay = event.tempo_em_segundos - (
                     time.perf_counter() - start_time
                 )
@@ -190,6 +233,8 @@ class FluidSynthEventPlayer:
 
         with self._lock:
             self._silence_active()
+            self._start_perf = None
+            self._paused_position = 0.0
 
     def _wait_delay(self, delay: float) -> None:
         if delay > 0.016:

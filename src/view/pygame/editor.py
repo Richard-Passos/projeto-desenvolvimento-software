@@ -34,6 +34,7 @@ class PainelTextoView:
         self._selection_anchor = None
         self._preferred_column = None
         self._erros = ()
+        self._notificar_texto_alterado()
 
     def definir_erros(self, erros: Sequence[tuple[int, int, int]]) -> None:
         self._erros = tuple(erros)
@@ -78,6 +79,7 @@ class PainelTextoView:
         self._selection_anchor = None
         self._preferred_column = None
         self._erros = ()
+        self._notificar_texto_alterado()
 
     def inserir_texto_cursor(self, texto: str) -> None:
         texto = self._normalizar_quebras_de_linha(texto)
@@ -91,6 +93,7 @@ class PainelTextoView:
         self._selection_anchor = None
         self._preferred_column = None
         self._erros = ()
+        self._notificar_texto_alterado()
 
     def _normalizar_quebras_de_linha(self, texto: str) -> str:
         normalizado = texto.replace('\r\n', '\n').replace('\r', '\n')
@@ -200,6 +203,11 @@ class PainelTextoView:
         self._selection_anchor = None
         self._preferred_column = None
         self._erros = ()
+        self._notificar_texto_alterado()
+
+    def _notificar_texto_alterado(self) -> None:
+        if self._alvo_eventos == 'editor':
+            self._emitir('TEXTO_ALTERADO', {'alvo': self._alvo_eventos})
 
     def _emitir(self, evento: str, dados: EventData) -> None:
         if self._observer is not None:

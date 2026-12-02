@@ -7,6 +7,7 @@ import pygame
 
 from .hitboxes import Circulo
 from .janela import JanelaPrincipalView
+from .voice_roll import VoiceRollRenderer
 
 
 class RenderizadorPygame:
@@ -44,6 +45,7 @@ class RenderizadorPygame:
         self._linha_rolagem = 0
         self._deslocamento_horizontal = 0
         self._deslocamento_nome = 0
+        self.voice_roll = VoiceRollRenderer()
 
     @staticmethod
     def _resolver_calibri() -> str:
@@ -103,6 +105,7 @@ class RenderizadorPygame:
         self._desenhar_texto(tela, s, mx, my)
         self._desenhar_instrumentos(tela, s, mx, my)
         self._desenhar_teclado(tela, s, mx, my)
+        self._desenhar_piano_roll(tela, s, mx, my)
         self._desenhar_valores_controles(tela, s, mx, my)
         self._desenhar_resumo_vozes(tela, s, mx, my)
         self._desenhar_estado(tela, s, mx, my)
@@ -425,6 +428,38 @@ class RenderizadorPygame:
             centro = self._pt(fundo.TECLADO_ESQUERDA + idx * fundo.TECLADO_PASSO_X + fundo.TECLADO_LARGURA / 2, fundo.TECLADO_TOPO + 24, s, mx, my)
             surf = self.fonte_pequena.render(simbolo, True, (58, 58, 58))
             tela.blit(surf, surf.get_rect(center=centro))
+
+    def _desenhar_piano_roll(self, tela: pygame.Surface, s: float, mx: int, my: int) -> None:
+        fundo = self.janela.background
+        faixas: list[pygame.Rect] = []
+        for idx in range(4):
+            topo = fundo.VOZ_ROLL_TOPO + idx * fundo.VOZ_ROLL_PASSO_Y
+            faixa = self._rect(
+                fundo.VOZ_ROLL_ESQUERDA,
+                topo,
+                fundo.VOZ_ROLL_LARGURA,
+                fundo.VOZ_ROLL_ALTURA,
+                s,
+                mx,
+                my,
+            )
+            faixas.append(faixa)
+            if idx < 3:
+                y_div = round(my + (topo + fundo.VOZ_ROLL_ALTURA + 5) * s)
+                pygame.draw.line(
+                    tela,
+                    (32, 40, 26),
+                    (faixa.left, y_div),
+                    (faixa.right, y_div),
+                    max(1, round(s)),
+                )
+        self.voice_roll.render_all(
+            tela,
+            faixas,
+            self.janela.piano_roll,
+            base_octaves=self.janela.oitavas_das_vozes(),
+            scale=s,
+        )
 
     def _desenhar_valores_controles(self, tela: pygame.Surface, s: float, mx: int, my: int) -> None:
         t = self.janela.transporte

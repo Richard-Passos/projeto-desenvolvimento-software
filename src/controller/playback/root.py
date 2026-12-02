@@ -95,6 +95,36 @@ class PlaybackController:
         else:
             self._no_playback_error()
 
+    def position(self) -> float | None:
+        if self._playback is None:
+            return None
+        fn = getattr(self._playback, 'position', None)
+        if callable(fn):
+            val = fn()
+            if isinstance(val, (int, float)):
+                return float(val)
+        return None
+
+    def is_playing(self) -> bool | None:
+        if self._playback is None:
+            return False
+        fn = getattr(self._playback, 'playing', None)
+        if callable(fn):
+            val = fn()
+            if isinstance(val, bool):
+                return val
+        return None
+
+    def is_paused(self) -> bool | None:
+        if self._playback is None:
+            return False
+        fn = getattr(self._playback, 'paused', None)
+        if callable(fn):
+            val = fn()
+            if isinstance(val, bool):
+                return val
+        return None
+
     def close(self) -> None:
         self._release_playback()
 

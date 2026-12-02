@@ -366,6 +366,42 @@ class TestMusicTimelineFluidSynthPlayback(unittest.TestCase):
             ],
         )
 
+    def test_event_player_tracks_playing_paused_and_position(self) -> None:
+        synthesizer = _FakeSynthesizer()
+        events = (
+            EventoMusical(0.0, TipoEventoMusical.TOCAR_NOTA.value, 0, nota_midi=60, volume=90),
+            EventoMusical(0.25, TipoEventoMusical.PARAR_NOTA.value, 0, nota_midi=60),
+        )
+
+        with TemporaryDirectory() as directory:
+            soundfont = Path(directory) / 'test.sf2'
+            soundfont.touch()
+            player = FluidSynthEventPlayer(soundfont, synthesizer=synthesizer)
+            self.assertFalse(player.playing())
+            self.assertFalse(player.paused())
+            self.assertEqual(player.position(), 0.0)
+
+            player.play(events)
+            self.assertTrue(player.playing())
+            time.sleep(0.04)
+            pos_playing = player.position()
+            self.assertGreater(pos_playing, 0.0)
+
+            player.pause()
+            self.assertFalse(player.playing())
+            self.assertTrue(player.paused())
+            paused_pos = player.position()
+            time.sleep(0.04)
+            self.assertEqual(player.position(), paused_pos)
+
+            player.resume()
+            self.assertTrue(player.playing())
+            player.stop()
+            self.assertFalse(player.playing())
+            self.assertFalse(player.paused())
+            self.assertEqual(player.position(), 0.0)
+            player.close()
+
 
 if __name__ == '__main__':
     unittest.main()
