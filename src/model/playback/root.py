@@ -62,7 +62,6 @@ class Playback:
 
     def stop(self) -> None:
         self._player.stop()
-        self._position = 0.0
         self._state = PlaybackState.STOPPED
 
     def position(self) -> float:

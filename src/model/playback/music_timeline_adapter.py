@@ -46,7 +46,7 @@ class MusicTimelineEventAdapter:
                 if duration <= 0:
                     raise ValueError("Note duration must be greater than zero.")
 
-                pitch = note.id() + 12 * (note.octave().value() - 4)
+                pitch = note.midi_pitch()
                 if pitch not in range(128):
                     raise ValueError(
                         f"MIDI note {pitch} is outside the valid range 0..127."

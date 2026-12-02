@@ -19,6 +19,7 @@ class TestPath(unittest.TestCase):
     def test_accepts_a_matching_extension_and_returns_the_file_name(self) -> None:
         path = FakePath('song.txt')
         self.assertEqual(path.name(), 'song.txt')
+        self.assertEqual(str(path), 'song.txt')
 
     def test_returns_false_until_the_file_is_created(self) -> None:
         file = self._directory / 'missing.txt'

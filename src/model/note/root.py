@@ -33,6 +33,7 @@ class Note:
     MIN_DURATION: int = 1
     MAX_DURATION: int = 7
     BEATS_PER_WHOLE_NOTE: float = 4.0
+    DEFAULT_OCTAVE: int = 4
 
     def __init__(
         self, id: NoteId, duration: int, volume: Volume, octave: Octave
@@ -64,6 +65,9 @@ class Note:
 
     def pitch(self) -> int:
         return self._octave.pitch(self.id())
+
+    def midi_pitch(self) -> int:
+        return self.id() + 12 * (self._octave.value() - self.DEFAULT_OCTAVE)
 
     def with_(
         self,
