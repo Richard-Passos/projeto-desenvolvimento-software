@@ -5,7 +5,6 @@ from model.timeline import Timeline
 from model.voice import VoiceTimeline
 
 
-# TODO tests
 class MusicTimeline:
     """Represent a music's bpms and voices changes over time."""
 

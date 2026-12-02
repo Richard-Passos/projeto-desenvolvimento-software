@@ -3,7 +3,6 @@ from model.note import Note
 from model.timeline import Timeline
 
 
-# TODO tests
 class VoiceTimeline:
     """Represent a voice's notes and instrument changes over time."""
 

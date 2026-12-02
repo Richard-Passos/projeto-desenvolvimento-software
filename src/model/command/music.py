@@ -6,7 +6,6 @@ from model.note import NoteId
 from .root import Command
 
 
-# TODO tests
 class BpmIncreaser(Protocol):
     def increase_bpm(self) -> None: ...
 

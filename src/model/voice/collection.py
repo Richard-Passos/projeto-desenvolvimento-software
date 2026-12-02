@@ -5,7 +5,6 @@ from model.instrument import Instrument, InstrumentId
 from .root import Voice
 
 
-# TODO tests
 class VoiceCollection:
     """Manage a collection of musical voices and their properties."""
 
