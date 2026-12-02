@@ -4,9 +4,11 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import pygame
 
+from .editor import PainelTextoView
 from .hitboxes import Circulo
 from .janela import JanelaPrincipalView
 
@@ -42,9 +44,11 @@ class RenderizadorPygame:
         self.mensagem = ''
         self.mensagem_expira = 0
         self.foco_texto = False
+        self.foco_nome = False
         self._linhas_editor: list[tuple[int, str]] = []
         self._linha_rolagem = 0
         self._deslocamento_horizontal = 0
+        self._deslocamento_nome = 0
 
     @staticmethod
     def _resolver_calibri() -> str:
@@ -100,6 +104,7 @@ class RenderizadorPygame:
 
         self._desenhar_voz_selecionada(tela, s, mx, my)
         self._desenhar_hitbox(tela, s, mx, my)
+        self._desenhar_nome_arquivo(tela, s, mx, my)
         self._desenhar_texto(tela, s, mx, my)
         self._desenhar_instrumentos(tela, s, mx, my)
         self._desenhar_teclado(tela, s, mx, my)
@@ -219,6 +224,71 @@ class RenderizadorPygame:
         finally:
             tela.set_clip(clip)
 
+    def _desenhar_nome_arquivo(
+        self, tela: pygame.Surface, s: float, mx: int, my: int
+    ) -> None:
+        campo = self.janela.barra_superior.campo_nome
+        area = self._rect(55, 99, 968, 31, s, mx, my)
+        cor_borda = (190, 255, 90) if self.foco_nome else (105, 130, 62)
+        pygame.draw.rect(tela, (20, 25, 19), area, border_radius=max(2, round(3 * s)))
+        pygame.draw.rect(
+            tela,
+            cor_borda,
+            area,
+            width=max(1, round(2 * s if self.foco_nome else s)),
+            border_radius=max(2, round(3 * s)),
+        )
+
+        clip = tela.get_clip()
+        tela.set_clip(area)
+        try:
+            texto = campo.texto()
+            fonte = self.fonte_pequena
+            x_base = round(mx + 65 * s)
+            y_texto = area.y + max(0, (area.height - fonte.get_height()) // 2)
+            largura_visivel = max(1, area.right - x_base - round(6 * s))
+            cursor = campo.posicao_cursor()
+            px_cursor = fonte.size(texto[:cursor])[0]
+            if px_cursor < self._deslocamento_nome:
+                self._deslocamento_nome = px_cursor
+            elif px_cursor >= self._deslocamento_nome + largura_visivel:
+                self._deslocamento_nome = px_cursor - largura_visivel + fonte.size('M')[0]
+            self._deslocamento_nome = max(0, self._deslocamento_nome)
+            x_texto = x_base - self._deslocamento_nome
+
+            if not texto and not self.foco_nome:
+                texto_renderizado = 'composicao'
+                cor_texto = (125, 135, 117)
+            else:
+                texto_renderizado = texto
+                cor_texto = (190, 255, 90)
+
+            selecao = campo.intervalo_selecao()
+            if selecao is not None:
+                x1 = x_texto + fonte.size(texto[:selecao[0]])[0]
+                x2 = x_texto + fonte.size(texto[:selecao[1]])[0]
+                pygame.draw.rect(
+                    tela,
+                    (65, 105, 38),
+                    (x1, y_texto, max(2, x2 - x1), fonte.get_height()),
+                )
+
+            tela.blit(
+                fonte.render(texto_renderizado, True, cor_texto),
+                (x_texto, y_texto),
+            )
+            if self.foco_nome and pygame.time.get_ticks() % 1000 < 500:
+                x_cursor = x_texto + px_cursor
+                pygame.draw.line(
+                    tela,
+                    (190, 255, 90),
+                    (x_cursor, y_texto),
+                    (x_cursor, y_texto + fonte.get_height()),
+                    max(1, round(s)),
+                )
+        finally:
+            tela.set_clip(clip)
+
     def cursor_na_posicao(self, posicao: tuple[int, int], tamanho: tuple[int, int]) -> int:
         if not self._linhas_editor:
             return self.janela.editor.posicao_cursor()
@@ -234,17 +304,35 @@ class RenderizadorPygame:
         x_alvo = posicao[0] - round(mx + 70 * s) + self._deslocamento_horizontal
         return inicio + self._coluna_mais_proxima(texto, x_alvo)
 
-    def _coluna_mais_proxima(self, texto: str, x: int) -> int:
+    def cursor_nome_na_posicao(
+        self, posicao: tuple[int, int], tamanho: tuple[int, int]
+    ) -> int:
+        largura, altura = tamanho
+        fundo = self.janela.background
+        s = min(largura / fundo.LARGURA_IMAGEM, altura / fundo.ALTURA_IMAGEM)
+        mx = (largura - fundo.LARGURA_IMAGEM * s) / 2
+        self._atualizar_fontes(s)
+        x_alvo = posicao[0] - round(mx + 65 * s) + self._deslocamento_nome
+        return self._coluna_mais_proxima(
+            self.janela.barra_superior.campo_nome.texto(),
+            x_alvo,
+            self.fonte_pequena,
+        )
+
+    def _coluna_mais_proxima(
+        self, texto: str, x: int, fonte: pygame.font.Font | None = None
+    ) -> int:
+        fonte = self.fonte_pequena if fonte is None else fonte
         esq, dir_ = 0, len(texto)
         while esq < dir_:
             meio = (esq + dir_) // 2
-            if self.fonte_pequena.size(texto[:meio])[0] < x:
+            if fonte.size(texto[:meio])[0] < x:
                 esq = meio + 1
             else:
                 dir_ = meio
         if 0 < esq < len(texto):
-            w_cur = self.fonte_pequena.size(texto[:esq])[0]
-            w_ant = self.fonte_pequena.size(texto[: esq - 1])[0]
+            w_cur = fonte.size(texto[:esq])[0]
+            w_ant = fonte.size(texto[: esq - 1])[0]
             if abs(x - w_ant) < abs(x - w_cur):
                 esq -= 1
         return esq
@@ -344,7 +432,7 @@ class LoopPygame:
         self._on_close = on_close
         pygame.init()
         self.renderizador = RenderizadorPygame(self.janela)
-        self.foco_texto = False
+        self.alvo_foco: Literal['editor_texto', 'nome_arquivo'] | None = None
         self.janela_focada = True
         self.minimizada = False
 
@@ -378,10 +466,14 @@ class LoopPygame:
                             ix, iy = self.janela.background.coordenadas_imagem(*pygame.mouse.get_pos(), *tela.get_size())
                             if self.janela.background.contem_painel_instrumentos(ix, iy):
                                 self.janela.background.rolar_instrumentos(delta)
-                        elif evento.type == pygame.KEYDOWN and self.foco_texto:
+                        elif evento.type == pygame.KEYDOWN:
                             self._tecla(evento)
-                        elif evento.type == pygame.TEXTINPUT and self.foco_texto and evento.text not in ('\r', '\n'):
-                            self.janela.editor.inserir_texto_cursor(evento.text)
+                        elif (
+                            evento.type == pygame.TEXTINPUT
+                            and self.alvo_foco is not None
+                            and evento.text not in ('\r', '\n')
+                        ):
+                            self._painel_focado().inserir_texto_cursor(evento.text)
                     except (OSError, ValueError, RuntimeError, pygame.error) as erro:
                         self.janela.definir_status(f'Entrada inválida: {erro}')
 
@@ -399,20 +491,61 @@ class LoopPygame:
     def _mouse_click(self, posicao: tuple[int, int], tamanho: tuple[int, int]) -> None:
         nome = self.janela.processar_clique(*posicao, *tamanho)
         self.renderizador.registrar_clique(nome)
-        self.foco_texto = nome == 'editor_texto'
-        if self.foco_texto:
+        if nome == 'editor_texto':
+            self.alvo_foco = 'editor_texto'
             self.janela.editor.definir_cursor(self.renderizador.cursor_na_posicao(posicao, tamanho))
+        elif nome == 'nome_arquivo':
+            self.alvo_foco = 'nome_arquivo'
+            campo = self.janela.barra_superior.campo_nome
+            campo.definir_cursor(
+                self.renderizador.cursor_nome_na_posicao(posicao, tamanho)
+            )
+        else:
+            self.alvo_foco = None
         self._sincronizar_foco_texto()
 
     def _sincronizar_foco_texto(self) -> None:
-        ativo = self.foco_texto and self.janela_focada and not self.minimizada
+        ativo = self.alvo_foco is not None and self.janela_focada and not self.minimizada
         pygame.key.start_text_input() if ativo else pygame.key.stop_text_input()
-        self.renderizador.foco_texto = ativo
+        self.renderizador.foco_texto = ativo and self.alvo_foco == 'editor_texto'
+        self.renderizador.foco_nome = ativo and self.alvo_foco == 'nome_arquivo'
+
+    def _painel_focado(self) -> PainelTextoView:
+        if self.alvo_foco == 'nome_arquivo':
+            return self.janela.barra_superior.campo_nome
+        return self.janela.editor
 
     def _tecla(self, evento: pygame.event.Event) -> None:
         mod = getattr(evento, 'mod', 0)
         ctrl, shift = bool(mod & pygame.KMOD_CTRL), bool(mod & pygame.KMOD_SHIFT)
-        editor = self.janela.editor
+        if ctrl and evento.key == pygame.K_o:
+            self.janela.barra_superior.carregar_txt()
+            return
+        if ctrl and evento.key == pygame.K_s:
+            self.janela.barra_superior.salvar_txt()
+            return
+        if ctrl and evento.key == pygame.K_e:
+            self.janela.barra_superior.exportar_midi()
+            return
+        if self.alvo_foco is None:
+            return
+
+        if evento.key == pygame.K_ESCAPE:
+            self.alvo_foco = None
+            self._sincronizar_foco_texto()
+            return
+
+        if self.alvo_foco == 'nome_arquivo':
+            if evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.alvo_foco = None
+                self._sincronizar_foco_texto()
+                return
+            if evento.key == pygame.K_TAB:
+                self.alvo_foco = 'editor_texto'
+                self._sincronizar_foco_texto()
+                return
+
+        editor = self._painel_focado()
         if ctrl and evento.key == pygame.K_c:
             editor.solicitar_copia()
         elif ctrl and evento.key == pygame.K_v:

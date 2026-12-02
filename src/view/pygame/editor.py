@@ -6,8 +6,16 @@ from view.root import EventData, Observer
 class PainelTextoView:
     """Single plain-text document with cursor and selection state."""
 
-    def __init__(self, observer: Observer = None) -> None:
+    def __init__(
+        self,
+        observer: Observer = None,
+        *,
+        multilinha: bool = True,
+        alvo_eventos: str = 'editor',
+    ) -> None:
         self._observer = observer
+        self._multilinha = multilinha
+        self._alvo_eventos = alvo_eventos
         self._texto = ''
         self._cursor = 0
         self._selection_anchor: int | None = None
@@ -53,13 +61,13 @@ class PainelTextoView:
         return self._cursor
 
     def solicitar_copia(self) -> None:
-        self._emitir('COPIAR_TEXTO', {})
+        self._emitir('COPIAR_TEXTO', {'alvo': self._alvo_eventos})
 
     def solicitar_colagem(self) -> None:
-        self._emitir('COLAR_TEXTO', {})
+        self._emitir('COLAR_TEXTO', {'alvo': self._alvo_eventos})
 
     def solicitar_limpeza(self) -> None:
-        self._emitir('LIMPAR_TEXTO', {})
+        self._emitir('LIMPAR_TEXTO', {'alvo': self._alvo_eventos})
 
     def colar_texto(self, texto: str) -> None:
         self.inserir_texto_cursor(texto)
@@ -84,9 +92,9 @@ class PainelTextoView:
         self._preferred_column = None
         self._erros = ()
 
-    @staticmethod
-    def _normalizar_quebras_de_linha(texto: str) -> str:
-        return texto.replace('\r\n', '\n').replace('\r', '\n')
+    def _normalizar_quebras_de_linha(self, texto: str) -> str:
+        normalizado = texto.replace('\r\n', '\n').replace('\r', '\n')
+        return normalizado if self._multilinha else normalizado.replace('\n', '')
 
     def definir_cursor(self, posicao: int) -> None:
         self._cursor = max(0, min(posicao, len(self._texto)))
@@ -106,6 +114,9 @@ class PainelTextoView:
     def mover_cursor_vertical(
         self, deslocamento: int, selecionar: bool = False
     ) -> None:
+        if not self._multilinha:
+            return
+
         inicio_linha = self._texto.rfind('\n', 0, self._cursor) + 1
         coluna = self._preferred_column
         if coluna is None:

@@ -66,6 +66,7 @@ from view.pygame import (
     JanelaPrincipalView,
     LoopPygame,
 )
+from view.pygame.editor import PainelTextoView
 from view.root import EventData, IViewObserver
 
 type Action = Callable[[], None]
@@ -224,12 +225,20 @@ class SessionStore:
 class PygameViewBridge(IViewObserver):
     """Bridges JanelaPrincipalView observer events to the 7 MVC controllers."""
 
+    _INVALID_FILENAME_CHARS = frozenset('<>:"|?*')
+    _RESERVED_WINDOWS_NAMES = frozenset({
+        'CON', 'PRN', 'AUX', 'NUL',
+        *(f'COM{i}' for i in range(1, 10)),
+        *(f'LPT{i}' for i in range(1, 10)),
+    })
+
     def __init__(
         self,
         janela: JanelaPrincipalView,
         *,
         data_directory: Path,
         working_midi_path: MidiPath,
+        working_text_path: TextPath | None = None,
         clipboard: Clipboard | None = None,
         use_fluidsynth: bool = False,
         session: SessionStore | None = None,
@@ -238,11 +247,13 @@ class PygameViewBridge(IViewObserver):
         self._janela = janela
         self._data_directory = data_directory
         self._working_midi_path = working_midi_path
+        self._working_text_path = working_text_path or TextPath(str(data_directory / 'atual.txt'))
         self._clipboard: Clipboard = clipboard or ClipboardPygame()
         self._use_fluidsynth = use_fluidsynth
         self._session = session
         self._current_file: Path | None = None
         self._last_errors: Errors = ()
+        self._error_occurred = False
 
         self._on_bpm_decrease: Action | None = None
         self._on_bpm_increase: Action | None = None
@@ -273,9 +284,9 @@ class PygameViewBridge(IViewObserver):
             'VOLUME_GLOBAL_ALTERADO': lambda d: self._apply_all('volume', int(d.get('delta', 0))),
             'OITAVA_GLOBAL_ALTERADA': lambda d: self._apply_all('oitava', int(d.get('delta', 0))),
             'ATALHO_TECLADO': lambda d: self._janela.inserir_texto_cursor(str(d['atalho'])),
-            'COPIAR_TEXTO': lambda _: self._copy_text(),
-            'COLAR_TEXTO': lambda _: self._paste_text(),
-            'LIMPAR_TEXTO': lambda _: self._clear_text(),
+            'COPIAR_TEXTO': self._copy_text,
+            'COLAR_TEXTO': self._paste_text,
+            'LIMPAR_TEXTO': self._clear_text,
             'CARREGAR_TXT': lambda d: self._handle_load_txt(str(d.get('nome_arquivo', ''))),
             'SALVAR_TXT': lambda d: self._handle_save_txt(str(d.get('nome_arquivo', ''))),
             'EXPORTAR_MIDI': lambda d: self._handle_export_midi(str(d.get('nome_arquivo', ''))),
@@ -287,7 +298,9 @@ class PygameViewBridge(IViewObserver):
 
     # --- Feedback & Controller View Protocols ---
     def show_success(self, text: str) -> None: self._janela.definir_status(text)
-    def show_error(self, text: str) -> None: self._janela.definir_status(text)
+    def show_error(self, text: str) -> None:
+        self._error_occurred = True
+        self._janela.definir_status(text)
     def on_bpm_decrease(self, action: Action) -> None: self._on_bpm_decrease = action
     def on_bpm_increase(self, action: Action) -> None: self._on_bpm_increase = action
     def show_bpm(self, bpm: int) -> None: self._janela.transporte.definir_bpm(bpm)
@@ -346,17 +359,24 @@ class PygameViewBridge(IViewObserver):
         if saved_path is not None:
             self._janela.definir_nome_arquivo(saved_path.name)
 
-    def _copy_text(self) -> None:
-        self._clipboard.copiar(self._janela.copiar_texto())
+    def _target_panel(self, dados: EventData) -> PainelTextoView:
+        if dados.get('alvo') == 'nome_arquivo':
+            return self._janela.barra_superior.campo_nome
+        return self._janela.editor
+
+    def _copy_text(self, dados: EventData) -> None:
+        self._clipboard.copiar(self._target_panel(dados).copiar_texto())
         self._janela.definir_status('Texto copiado.')
 
-    def _paste_text(self) -> None:
+    def _paste_text(self, dados: EventData) -> None:
         if texto := self._clipboard.colar():
-            self._janela.colar_texto(texto)
+            self._target_panel(dados).colar_texto(texto)
 
-    def _clear_text(self) -> None:
-        self._janela.limpar_texto()
-        self._janela.definir_status('Editor limpo.')
+    def _clear_text(self, dados: EventData) -> None:
+        painel = self._target_panel(dados)
+        painel.limpar_texto()
+        if painel is self._janela.editor:
+            self._janela.definir_status('Editor limpo.')
 
     def _handle_bpm(self, dados: EventData) -> None:
         delta = int(dados.get('delta', 0))
@@ -421,31 +441,93 @@ class PygameViewBridge(IViewObserver):
             self._on_load(midi_file)
         self._call(self._on_play)
 
-    def _resolve_file(self, name: str, default_stem: str, ext: str) -> Path:
-        path = Path(name.strip() or f'{default_stem}{ext}')
-        if path.suffix.lower() != ext:
-            path = path.with_suffix(ext)
-        return path if path.is_absolute() else self._data_directory / path
+    @staticmethod
+    def _same_path(first: Path, second: Path) -> bool:
+        try:
+            return first.resolve() == second.resolve()
+        except OSError:
+            return False
+
+    def _resolve_file(
+        self,
+        name: str,
+        default_stem: str,
+        ext: str,
+        *,
+        for_read: bool = False,
+    ) -> Path | None:
+        raw = name.strip() or f'{default_stem}{ext}'
+        if any(ord(c) < 32 for c in raw):
+            self._janela.definir_status('Nome de arquivo inválido.')
+            return None
+        candidate = Path(raw)
+        rel_parts = candidate.parts[1:] if candidate.anchor else candidate.parts
+        if (
+            not rel_parts
+            or candidate.name in ('', '.', '..')
+            or any(c in self._INVALID_FILENAME_CHARS for part in rel_parts for c in part)
+            or any(part.endswith((' ', '.')) for part in rel_parts)
+        ):
+            self._janela.definir_status('Nome de arquivo inválido.')
+            return None
+        if candidate.suffix.lower() in {'.txt', '.mid', '.midi'}:
+            candidate = candidate.with_suffix(ext)
+        else:
+            candidate = Path(f'{raw}{ext}')
+        stem = candidate.stem.strip(' .')
+        if not stem or stem.upper() in self._RESERVED_WINDOWS_NAMES:
+            self._janela.definir_status('Nome de arquivo inválido.')
+            return None
+        if not candidate.is_absolute():
+            primary = self._data_directory / candidate
+            if for_read and not primary.is_file():
+                alt = application_directory() / candidate
+                if alt.is_file():
+                    return alt
+            return primary
+        return candidate
 
     def _handle_load_txt(self, nome: str) -> None:
         if self._on_import_text is None:
             return
-        target = self._resolve_file(nome, 'composicao', '.txt')
-        if content := self._on_import_text(TextPath(str(target))):
-            self._current_file = target
-            self._janela.definir_texto(content)
-            self._janela.definir_nome_arquivo(target.name)
-            self._janela.definir_status(f'Arquivo carregado: {target.name}')
+        target = self._resolve_file(nome, 'composicao', '.txt', for_read=True)
+        if target is None:
+            return
+        self._error_occurred = False
+        content = self._on_import_text(TextPath(str(target)))
+        if self._error_occurred:
+            return
+        self._current_file = target
+        self._janela.definir_texto(content)
+        self._janela.definir_nome_arquivo(target.name)
+        self._janela.definir_status(f'Arquivo carregado: {target.name}')
 
     def _handle_save_txt(self, nome: str) -> None:
-        self._data_directory.mkdir(parents=True, exist_ok=True)
         target = self._resolve_file(nome, 'composicao', '.txt')
-        if TextFile(TextPath(str(target))).write(self._janela.texto()):
-            self._current_file = target
-            self._janela.definir_nome_arquivo(target.name)
-            self._janela.definir_status(f'Arquivo salvo: {target.name}')
-        else:
+        if target is None:
+            return
+        try:
+            self._data_directory.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
             self._janela.definir_status(f'Não foi possível salvar "{target.name}".')
+            return
+        if self._on_export_text is not None:
+            if not TextFile(self._working_text_path).write(self._janela.texto()):
+                self._janela.definir_status(f'Não foi possível salvar "{target.name}".')
+                return
+            if not self._same_path(target, Path(self._working_text_path.full())):
+                if not self._on_export_text(self._working_text_path, TextPath(str(target))):
+                    return
+            else:
+                self._janela.definir_status(f'Arquivo "{target}" exportado com sucesso!')
+        else:
+            if not TextFile(TextPath(str(target))).write(self._janela.texto()):
+                self._janela.definir_status(f'Não foi possível salvar "{target.name}".')
+                return
+            self._janela.definir_status(f'Arquivo salvo: {target.name}')
+        self._current_file = target
+        self._janela.definir_nome_arquivo(target.name)
 
     def _handle_export_midi(self, nome: str) -> None:
         if self._on_generate is None or self._on_export_midi is None:
@@ -456,14 +538,23 @@ class PygameViewBridge(IViewObserver):
             return
         if not self._validate_text(text):
             return
-        self._data_directory.mkdir(parents=True, exist_ok=True)
+        target = self._resolve_file(nome, 'composicao', '.mid')
+        if target is None:
+            return
+        try:
+            self._data_directory.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self._janela.definir_status(f'Não foi possível salvar "{target.name}".')
+            return
         if self._on_generate(text) is None:
             return
-        target = self._resolve_file(nome, 'composicao', '.mid')
-        if target.resolve() == Path(self._working_midi_path.full()).resolve():
+        if self._same_path(target, Path(self._working_midi_path.full())):
             self._janela.definir_status(f'Arquivo "{target.name}" exportado com sucesso!')
             return
-        self._on_export_midi(self._working_midi_path, MidiPath(str(target)))
+        if self._on_export_midi(self._working_midi_path, MidiPath(str(target))):
+            if not self._janela.barra_superior.nome_arquivo.strip():
+                self._janela.definir_nome_arquivo(target.stem)
 
 
 @dataclass(frozen=True)
@@ -504,6 +595,7 @@ def create_application(
 ) -> WiredApplication:
     data_dir = data_directory or (application_directory() / 'dados')
     working_midi = MidiPath(str(data_dir / 'atual.mid'))
+    working_text = TextPath(str(data_dir / 'atual.txt'))
 
     audio_backend: _SharedFluidSynthBackend | None = None
     resolved_sf2 = None if music_playback_creator is not None else resolve_soundfont(soundfont_path)
@@ -537,6 +629,7 @@ def create_application(
         janela,
         data_directory=data_dir,
         working_midi_path=working_midi,
+        working_text_path=working_text,
         clipboard=clipboard,
         use_fluidsynth=use_fluidsynth,
         session=SessionStore(data_dir / 'session.txt'),

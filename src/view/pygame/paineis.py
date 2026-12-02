@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from model.instrument import InstrumentItem, default_instrument_collection
 from view.root import EventData, Observer
 
+from .editor import PainelTextoView
+
 
 class _EmissorEventos:
     def __init__(self, observer: Observer = None) -> None:
@@ -21,10 +23,24 @@ class BarraSuperiorView(_EmissorEventos):
 
     def __init__(self, observer: Observer = None) -> None:
         super().__init__(observer)
-        self.nome_arquivo = ''
+        self.campo_nome = PainelTextoView(
+            observer, multilinha=False, alvo_eventos='nome_arquivo'
+        )
+
+    @property
+    def nome_arquivo(self) -> str:
+        return self.campo_nome.texto()
+
+    @nome_arquivo.setter
+    def nome_arquivo(self, nome: str) -> None:
+        self.campo_nome.definir_texto(nome)
 
     def definir_nome_arquivo(self, nome: str) -> None:
         self.nome_arquivo = nome
+
+    def definir_observer(self, observer: Observer) -> None:
+        super().definir_observer(observer)
+        self.campo_nome.definir_observer(observer)
 
     def carregar_txt(self, nome: str | None = None) -> None:
         self._emitir('CARREGAR_TXT', {'nome_arquivo': nome or self.nome_arquivo})

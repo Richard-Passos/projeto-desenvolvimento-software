@@ -295,6 +295,83 @@ class TestBootstrapIntegration(unittest.TestCase):
         report = json.loads(report_path.read_text(encoding='utf-8'))
         self.assertTrue(report['ok'])
 
+    def test_top_bar_hitboxes_save_load_and_export_midi_end_to_end(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:3 D:3 E:3')
+        app.janela.barra_superior.campo_nome.inserir_texto_cursor('minha_peca')
+
+        self.assertEqual(app.janela.processar_clique(1095, 115), 'salvar_txt')
+        saved_txt = self._data_dir / 'minha_peca.txt'
+        self.assertTrue(saved_txt.is_file())
+        self.assertEqual(saved_txt.read_text(encoding='utf-8'), 'C:3 D:3 E:3')
+        self.assertIn('exportado com sucesso', app.janela.status)
+        self.assertEqual(app.janela.barra_superior.nome_arquivo, 'minha_peca.txt')
+
+        app.janela.limpar_texto()
+        self.assertEqual(app.janela.processar_clique(1050, 115), 'abrir_txt')
+        self.assertEqual(app.janela.texto(), 'C:3 D:3 E:3')
+        self.assertIn('Arquivo carregado', app.janela.status)
+
+        self.assertEqual(app.janela.processar_clique(1140, 115), 'exportar_midi')
+        self.assertTrue((self._data_dir / 'minha_peca.mid').is_file())
+        self.assertIn('exportado com sucesso', app.janela.status)
+
+        empty_txt = self._data_dir / 'vazio.txt'
+        empty_txt.write_text('', encoding='utf-8')
+        app.janela.definir_nome_arquivo('vazio')
+        app.janela.processar_clique(1050, 115)
+        self.assertEqual(app.janela.texto(), '')
+        self.assertEqual(app.janela.barra_superior.nome_arquivo, 'vazio.txt')
+
+        app.janela.definir_texto('C:3')
+        app.janela.definir_nome_arquivo('nao_existe')
+        app.janela.processar_clique(1050, 115)
+        self.assertEqual(app.janela.texto(), 'C:3')
+        self.assertIn('Não foi possível ler', app.janela.status)
+
+    def test_filename_normalizes_uppercase_extensions_and_rejects_invalid_names(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:2 G:2')
+        app.janela.definir_nome_arquivo('TEMA.TXT')
+
+        app.janela.barra_superior.salvar_txt()
+        self.assertTrue((self._data_dir / 'TEMA.txt').is_file())
+        app.janela.barra_superior.exportar_midi()
+        self.assertTrue((self._data_dir / 'TEMA.mid').is_file())
+
+        app.janela.definir_nome_arquivo('invalido?.txt')
+        app.janela.barra_superior.salvar_txt()
+        self.assertEqual(app.janela.status, 'Nome de arquivo inválido.')
+        app.janela.barra_superior.exportar_midi()
+        self.assertEqual(app.janela.status, 'Nome de arquivo inválido.')
+
+    def test_clipboard_targets_filename_field_without_overwriting_editor(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:3 D:3')
+        app.janela.definir_nome_arquivo('tema_principal')
+
+        app.janela.barra_superior.campo_nome.solicitar_copia()
+        self.assertEqual(self._clipboard.value, 'tema_principal')
+        app.janela.barra_superior.campo_nome.limpar_texto()
+        app.janela.barra_superior.campo_nome.solicitar_colagem()
+        self.assertEqual(app.janela.barra_superior.nome_arquivo, 'tema_principal')
+        self.assertEqual(app.janela.texto(), 'C:3 D:3')
+
 
 if __name__ == '__main__':
     unittest.main()

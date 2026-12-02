@@ -162,8 +162,13 @@ class StaticBackgroundView:
 
     def _criar_hitboxes(self) -> None:
         editor = self._janela.editor
+        barra_superior = self._janela.barra_superior
         transporte = self._janela.transporte
         fixas = (
+            Hitbox('nome_arquivo', Retangulo(55, 99, 968, 31), lambda: None),
+            Hitbox('abrir_txt', Retangulo(1034, 95, 41, 41), barra_superior.carregar_txt),
+            Hitbox('salvar_txt', Retangulo(1076, 95, 41, 41), barra_superior.salvar_txt),
+            Hitbox('exportar_midi', Retangulo(1119, 95, 41, 41), barra_superior.exportar_midi),
             Hitbox('editor_texto', Retangulo(55, 150, 1110, 240), lambda: None),
             Hitbox('copiar_texto', Retangulo(1040, 155, 38, 42), editor.solicitar_copia),
             Hitbox('colar_texto', Retangulo(1080, 155, 38, 42), editor.solicitar_colagem),

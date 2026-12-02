@@ -117,6 +117,64 @@ class TestPygameView(unittest.TestCase):
         finally:
             pygame.font.quit()
 
+    def test_single_line_filename_field_strips_newlines_and_targets_clipboard_events(self) -> None:
+        campo = self._janela.barra_superior.campo_nome
+        campo.definir_texto('tema\r\nnovo')
+        self.assertEqual(campo.texto(), 'temanovo')
+        self.assertEqual(self._janela.barra_superior.nome_arquivo, 'temanovo')
+
+        campo.definir_cursor(4)
+        campo.mover_cursor_vertical(-1)
+        self.assertEqual(campo.posicao_cursor(), 4)
+        campo.colar_texto('_v2\n')
+        self.assertEqual(campo.texto(), 'tema_v2novo')
+
+        campo.solicitar_copia()
+        campo.solicitar_colagem()
+        campo.solicitar_limpeza()
+        self.assertEqual(
+            self._observer.eventos[-3:],
+            [
+                ('COPIAR_TEXTO', {'alvo': 'nome_arquivo'}),
+                ('COLAR_TEXTO', {'alvo': 'nome_arquivo'}),
+                ('LIMPAR_TEXTO', {'alvo': 'nome_arquivo'}),
+            ],
+        )
+
+    def test_top_bar_hitboxes_focus_filename_and_emit_file_events(self) -> None:
+        self._janela.definir_nome_arquivo('minha_musica')
+        self.assertEqual(self._janela.processar_clique(200, 110), 'nome_arquivo')
+        self.assertEqual(self._janela.processar_clique(1050, 115), 'abrir_txt')
+        self.assertEqual(self._janela.processar_clique(1095, 115), 'salvar_txt')
+        self.assertEqual(self._janela.processar_clique(1140, 115), 'exportar_midi')
+        self.assertEqual(
+            self._observer.eventos,
+            [
+                ('CARREGAR_TXT', {'nome_arquivo': 'minha_musica'}),
+                ('SALVAR_TXT', {'nome_arquivo': 'minha_musica'}),
+                ('EXPORTAR_MIDI', {'nome_arquivo': 'minha_musica'}),
+            ],
+        )
+
+    def test_renderer_draws_filename_box_and_maps_click_to_cursor(self) -> None:
+        pygame.font.init()
+        try:
+            renderizador = RenderizadorPygame(self._janela)
+            tela = pygame.Surface((1920, 1080))
+            renderizador.desenhar(tela)
+
+            self._janela.definir_nome_arquivo('composicao_teste')
+            self._janela.barra_superior.campo_nome.selecionar_tudo()
+            renderizador.foco_nome = True
+            renderizador.desenhar(tela)
+
+            pos_inicio = renderizador.cursor_nome_na_posicao((65, 110), (1920, 1080))
+            pos_fim = renderizador.cursor_nome_na_posicao((900, 110), (1920, 1080))
+            self.assertEqual(pos_inicio, 0)
+            self.assertEqual(pos_fim, len('composicao_teste'))
+        finally:
+            pygame.font.quit()
+
 
 if __name__ == '__main__':
     unittest.main()
