@@ -1,10 +1,22 @@
+from typing import Protocol
+
 import pygame
 
 from .root import Player
 
 
+class _MusicBackend(Protocol):
+    def load(self, filename: str, /) -> None: ...
+    def play(self) -> None: ...
+    def pause(self) -> None: ...
+    def unpause(self) -> None: ...
+    def stop(self) -> None: ...
+    def get_pos(self) -> int: ...
+    def get_busy(self) -> bool: ...
+
+
 class PygamePlayer(Player):
-    def __init__(self, music: pygame.mixer.music) -> None:
+    def __init__(self, music: _MusicBackend) -> None:
         self._music = music
 
     def load(self, path: str) -> bool:

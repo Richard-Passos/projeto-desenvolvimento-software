@@ -4,12 +4,23 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Ferramentas
+# Ferramentas e build
 .mypy_cache/
+build/
+dist/
+*.spec
+*.exe
 
 # Ambiente virtual
 .venv/
+.venv*/
 venv/
 
-# Configurações locais
+# Configurações e dados locais
 .env
+.env.*
+!.env.example
+dados/
+GeneralUser-GS/
+fluidsynth-*/
+*.sf2
