@@ -1,6 +1,7 @@
 import unittest
 
-from .root import Instrument, InstrumentId
+from .root import Instrument, InstrumentId, InstrumentOutOfRangeError
+from utils.error import OutOfRangeError
 
 
 # IA Code
@@ -20,6 +21,19 @@ class TestInstrument(unittest.TestCase):
 
                 self.assertIs(type(result), int)
                 self.assertEqual(result, instrument_id.value)
+
+    def test_accepts_an_integer_program_id(self) -> None:
+        self.assertEqual(Instrument(42).id(), 42)
+
+    def test_rejects_program_ids_outside_the_general_midi_range(self) -> None:
+        with self.assertRaises(InstrumentOutOfRangeError):
+            Instrument(Instrument.MIN - 1)
+        with self.assertRaises(InstrumentOutOfRangeError):
+            Instrument(Instrument.MAX + 1)
+
+    def test_range_error_remains_catchable_as_shared_error(self) -> None:
+        with self.assertRaises(OutOfRangeError):
+            Instrument(Instrument.MAX + 1)
 
 
 if __name__ == '__main__':

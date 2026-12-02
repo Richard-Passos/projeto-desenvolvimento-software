@@ -1,5 +1,7 @@
 from enum import IntEnum
 
+from utils.error import OutOfRangeError
+
 
 # IA Mapped
 class InstrumentId(IntEnum):
@@ -166,10 +168,20 @@ class InstrumentId(IntEnum):
 
 class Instrument:
     MIN: int = 0
-    MAX: int = len(InstrumentId)
+    MAX: int = len(InstrumentId) - 1
+    COUNT: int = len(InstrumentId)
 
-    def __init__(self, id: InstrumentId) -> None:
-        self._id = id
+    def __init__(self, id: int | InstrumentId) -> None:
+        if not self.in_range(id):
+            raise InstrumentOutOfRangeError(id, self.MIN, self.MAX)
+        self._id = int(id)
 
     def id(self) -> int:
-        return self._id.value
+        return self._id
+
+    @classmethod
+    def in_range(cls, value: int) -> bool:
+        return cls.MIN <= value <= cls.MAX
+
+
+class InstrumentOutOfRangeError(OutOfRangeError): ...
