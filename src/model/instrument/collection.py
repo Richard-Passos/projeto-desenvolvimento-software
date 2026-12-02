@@ -3,7 +3,6 @@ from collections.abc import Iterator
 from .root import Instrument, InstrumentId
 
 
-# TODO tests
 class InstrumentItem:
     """Represent an instrument and its associated name."""
 

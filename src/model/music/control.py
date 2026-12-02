@@ -13,7 +13,6 @@ from .timeline import MusicTimeline
 type Action = Callable[[], None]
 
 
-# TODO tests
 class MusicControl:
     """Coordinate music operations and track the last repeatable action."""
 
@@ -102,4 +101,4 @@ class MusicControl:
         self._index: int = -1
         self._bpms = Timeline[Bpm](self._music.bpm())
         self._cycle = cycle(self._music.voices())
-        self._voices = []
+        self._voices: list[VoiceControl] = []

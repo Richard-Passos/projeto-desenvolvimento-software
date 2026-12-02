@@ -7,7 +7,6 @@ from .root import Voice
 from .timeline import VoiceTimeline
 
 
-# TODO tests
 class VoiceControl:
     """Manage a voice's notes, instruments, and current playback time."""
 
