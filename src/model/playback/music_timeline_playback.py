@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+from typing import Protocol
+
+from model.music import MusicTimeline
+from model.player import FluidSynthEventPlayer
+
+from .music_timeline_adapter import MusicTimelineEventAdapter
+from .root import EventoMusical
+
+
+class _EventPlayer(Protocol):
+    def play(self, events: tuple[EventoMusical, ...]) -> threading.Thread: ...
+    def pause(self) -> None: ...
+    def resume(self) -> None: ...
+    def stop(self) -> None: ...
+    def close(self) -> None: ...
+
+
+class MusicTimelineFluidSynthPlayback:
+    def __init__(
+        self,
+        music: MusicTimeline,
+        soundfont_path: str | Path,
+        *,
+        native_library_directory: str | Path | None = None,
+        driver: str | None = None,
+        player: _EventPlayer | None = None,
+    ) -> None:
+        self._events = MusicTimelineEventAdapter().convert(music)
+        self._player = (
+            FluidSynthEventPlayer(
+                soundfont_path,
+                native_library_directory=native_library_directory,
+                driver=driver,
+            )
+            if player is None
+            else player
+        )
+
+    def play(self) -> threading.Thread:
+        return self._player.play(self._events)
+
+    def pause(self) -> None:
+        self._player.pause()
+
+    def resume(self) -> None:
+        self._player.resume()
+
+    def stop(self) -> None:
+        self._player.stop()
+
+    def close(self) -> None:
+        self._player.close()

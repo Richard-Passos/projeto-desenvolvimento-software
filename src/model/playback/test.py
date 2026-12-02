@@ -1,11 +1,47 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
+from model.bpm import Bpm
+from model.instrument import Instrument
 from model.midi_file import MidiFile
+from model.music import MusicTimeline
+from model.note import Note, NoteId
+from model.octave import Octave
 from model.path import MidiPath
-from model.player import Player
+from model.player import FluidSynthEventPlayer, Player
+from model.timeline import Timeline
+from model.voice import VoiceTimeline
+from model.volume import Volume
 
-from .root import LoadFailedError, Playback, PlaybackState
+from .music_timeline_adapter import MusicTimelineEventAdapter
+from .music_timeline_playback import MusicTimelineFluidSynthPlayback
+from .root import EventoMusical, LoadFailedError, Playback, PlaybackState, TipoEventoMusical
+
+
+class _FakeSynthesizer:
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, ...]] = []
+
+    def start(self, driver: str | None = None) -> None:
+        self.calls.append(('start', driver))
+
+    def sfload(self, filename: str) -> int:
+        self.calls.append(('sfload', filename))
+        return 0
+
+    def program_change(self, channel: int, program: int) -> None:
+        self.calls.append(('program', channel, program))
+
+    def noteon(self, channel: int, key: int, velocity: int) -> None:
+        self.calls.append(('noteon', channel, key, velocity))
+
+    def noteoff(self, channel: int, key: int) -> None:
+        self.calls.append(('noteoff', channel, key))
+
+    def delete(self) -> None:
+        self.calls.append(('delete',))
 
 
 # IA Code
@@ -86,6 +122,157 @@ class TestPlayback(unittest.TestCase):
 
         self.assertEqual(self._playback.position(), 2.5)
         self.assertEqual(self._playback.duration(), 10.0)
+
+
+class TestMusicTimelineEventAdapter(unittest.TestCase):
+    def setUp(self) -> None:
+        self._adapter = MusicTimelineEventAdapter()
+
+    def test_converts_notes_and_tempo_changes_to_sorted_events(self) -> None:
+        bpms = Timeline(Bpm(120))
+        bpms.set(1, Bpm(60))
+        notes = Timeline[Note]()
+        notes.set(2, Note(NoteId.C, 1, Volume(90), Octave(5)))
+        instruments = Timeline(Instrument(7))
+        voices = [VoiceTimeline(notes, instruments)]
+        music = MusicTimeline(bpms, voices)
+
+        events = self._adapter.convert(music)
+
+        self.assertEqual(
+            [
+                (event.tempo_em_segundos, event.tipo, event.canal)
+                for event in events
+            ],
+            [
+                (0.0, TipoEventoMusical.DEFINIR_INSTRUMENTO.value, 0),
+                (1.5, TipoEventoMusical.TOCAR_NOTA.value, 0),
+                (2.5, TipoEventoMusical.PARAR_NOTA.value, 0),
+            ],
+        )
+        self.assertEqual(
+            events[1].nota_midi,
+            NoteId.C.value + 12,
+        )
+        self.assertEqual(events[1].volume, 90)
+        self.assertEqual(events[0].id_midi, 7)
+
+    def test_orders_instrument_changes_before_notes_at_same_time(self) -> None:
+        notes = Timeline[Note]()
+        notes.set(0, Note(NoteId.C, 1, Volume(90), Octave(4)))
+        instruments = Timeline(Instrument(7))
+        music = MusicTimeline(
+            Timeline(Bpm(120)),
+            [VoiceTimeline(notes, instruments)],
+        )
+
+        events = self._adapter.convert(music)
+
+        self.assertEqual(
+            [event.tipo for event in events[:2]],
+            [
+                TipoEventoMusical.DEFINIR_INSTRUMENTO.value,
+                TipoEventoMusical.TOCAR_NOTA.value,
+            ],
+        )
+
+    def test_rejects_timelines_without_a_bpm_at_zero(self) -> None:
+        notes = Timeline[Note]()
+        instruments = Timeline(Instrument(0))
+        music = MusicTimeline(
+            Timeline[Bpm](),
+            [VoiceTimeline(notes, instruments)],
+        )
+
+        with self.assertRaisesRegex(ValueError, 'BPM at beat zero'):
+            self._adapter.convert(music)
+
+    def test_rejects_more_voices_than_the_audio_adapter_supports(self) -> None:
+        empty_voice = VoiceTimeline(Timeline[Note](), Timeline[Instrument]())
+        music = MusicTimeline(
+            Timeline(Bpm(120)),
+            [empty_voice] * (MusicTimelineEventAdapter.MAX_VOICES + 1),
+        )
+
+        with self.assertRaisesRegex(ValueError, 'at most 4 voices'):
+            self._adapter.convert(music)
+
+
+class TestMusicTimelineFluidSynthPlayback(unittest.TestCase):
+    def test_playback_converts_timeline_and_delegates_controls(self) -> None:
+        note = Note(NoteId.C, 1, Volume(90), Octave(5))
+        notes = Timeline[Note]()
+        notes.set(0, note)
+        music = MusicTimeline(
+            Timeline(Bpm(120)),
+            [VoiceTimeline(notes, Timeline(Instrument(3)))],
+        )
+        player = Mock()
+        player.play.return_value = Mock()
+
+        with TemporaryDirectory() as directory:
+            soundfont = Path(directory) / 'test.sf2'
+            soundfont.touch()
+            playback = MusicTimelineFluidSynthPlayback(
+                music,
+                soundfont,
+                player=player,
+            )
+
+        thread = playback.play()
+        playback.pause()
+        playback.resume()
+        playback.stop()
+        playback.close()
+
+        events = player.play.call_args.args[0]
+        self.assertIs(thread, player.play.return_value)
+        self.assertEqual(events[1].nota_midi, NoteId.C.value + 12)
+        player.pause.assert_called_once_with()
+        player.resume.assert_called_once_with()
+        player.stop.assert_called_once_with()
+        player.close.assert_called_once_with()
+
+    def test_event_player_dispatches_events_to_the_synthesizer(self) -> None:
+        synthesizer = _FakeSynthesizer()
+        events = (
+            EventoMusical(
+                0.0,
+                TipoEventoMusical.DEFINIR_INSTRUMENTO.value,
+                0,
+                id_midi=3,
+            ),
+            EventoMusical(
+                0.0,
+                TipoEventoMusical.TOCAR_NOTA.value,
+                0,
+                nota_midi=60,
+                volume=90,
+            ),
+            EventoMusical(
+                0.0,
+                TipoEventoMusical.PARAR_NOTA.value,
+                0,
+                nota_midi=60,
+            ),
+        )
+
+        with TemporaryDirectory() as directory:
+            soundfont = Path(directory) / 'test.sf2'
+            soundfont.touch()
+            player = FluidSynthEventPlayer(
+                soundfont,
+                synthesizer=synthesizer,
+            )
+            thread = player.play(events)
+            thread.join(timeout=1)
+            player.close()
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(
+            [call[0] for call in synthesizer.calls],
+            ['start', 'sfload', 'program', 'noteon', 'noteoff', 'delete'],
+        )
 
 
 if __name__ == '__main__':

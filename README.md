@@ -63,12 +63,43 @@ src/
 />
 
 <summary>
+  <h2>🔊 Reprodução direta com FluidSynth</h2>
+</summary>
+
+<p>
+  Além da reprodução de arquivos MIDI com PyGame, o modelo pode enviar eventos da linha do tempo diretamente ao FluidSynth. O pacote Python pyFluidSynth é instalado como dependência do projeto; a biblioteca nativa FluidSynth e um arquivo SoundFont (.sf2) devem ser instalados/configurados separadamente.
+</p>
+
+<p>
+  Crie <code>MusicTimelineFluidSynthPlayback</code> com a linha do tempo e o caminho do SoundFont. No Windows, informe também <code>native_library_directory</code> se a biblioteca nativa não estiver no caminho de busca padrão do sistema.
+</p>
+
+<pre>
+from pathlib import Path
+from model.playback import MusicTimelineFluidSynthPlayback
+
+soundfont_path = Path("caminho/para/GeneralUser-GS.sf2")
+playback = MusicTimelineFluidSynthPlayback(music_timeline, soundfont_path)
+thread = playback.play()
+playback.pause()
+playback.resume()
+playback.stop()
+playback.close()
+</pre>
+
+<img
+  role='presentation'
+  src='https://raw.githubusercontent.com/Richard-Passos/readme-kit/9b17b6fa2fb567f76880adbfff92670166776c99/assets/dividers/cyber_badge.svg'
+/>
+
+<summary>
   <h2>🛠️ Tecnologias</h2>
 </summary>
 
 <ul>
   <li><b>Python:</b> linguagem utilizada no desenvolvimento.</li>
   <li><b>PyGame:</b> reprodução e controle do áudio.</li>
+  <li><b>FluidSynth:</b> síntese MIDI em tempo real com SoundFont externo.</li>
   <li><b>MyPy:</b> tipagem estática.</li>
   <li><b>Unittest:</b> testes unitários.</li>
   <li><b>Git e GitHub:</b> versionamento e colaboração.</li>
