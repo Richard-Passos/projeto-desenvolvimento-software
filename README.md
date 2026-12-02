@@ -87,6 +87,10 @@ playback.stop()
 playback.close()
 </pre>
 
+<p>
+  Para integrar esse player aos controllers, configure <code>PlaybackController</code> com <code>music_creator</code> e passe <code>playback_controller.load_music</code> como <code>on_timeline_generated</code> de <code>MusicGeneratorController</code>. A reprodução de arquivos MIDI continua usando seu próprio criador; a conexão com uma View concreta ainda precisa ser feita pela aplicação.
+</p>
+
 <img
   role='presentation'
   src='https://raw.githubusercontent.com/Richard-Passos/readme-kit/9b17b6fa2fb567f76880adbfff92670166776c99/assets/dividers/cyber_badge.svg'

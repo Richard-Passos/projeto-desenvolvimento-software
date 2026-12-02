@@ -34,12 +34,15 @@ class MusicGeneratorController:
         destination: MidiPath,
         parser: Parser,
         generator: Generator,
+        *,
+        on_timeline_generated: Callable[[MusicTimeline], None] | None = None,
     ) -> None:
         self._view = view
         self._feedback = feedback
         self._destination = destination
         self._parser = parser
         self._generator = generator
+        self._on_timeline_generated = on_timeline_generated
 
         view.on_generate(self.generate)
 
@@ -53,6 +56,9 @@ class MusicGeneratorController:
                 ' Confira se os comandos estão escritos corretamente.'
             )
             return None
+
+        if self._on_timeline_generated is not None:
+            self._on_timeline_generated(timeline)
 
         self._feedback.show_success(f'[Música Gerada]: {midi_file.path().name()}')
         return midi_file

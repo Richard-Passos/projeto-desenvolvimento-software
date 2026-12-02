@@ -1,12 +1,14 @@
+import threading
 from collections.abc import Callable
 from typing import Protocol
 
 from model.midi_file import MidiFile
+from model.music import MusicTimeline
 from model.playback import LoadFailedError
 
 
 class Playback(Protocol):
-    def play(self) -> None: ...
+    def play(self) -> None | threading.Thread: ...
     def pause(self) -> None: ...
     def stop(self) -> None: ...
 
@@ -30,10 +32,13 @@ class PlaybackController:
         view: View,
         feedback: Feedback,
         creator: Callable[[MidiFile], Playback],
+        *,
+        music_creator: Callable[[MusicTimeline], Playback] | None = None,
     ) -> None:
         self._view = view
         self._feedback = feedback
         self._creator = creator
+        self._music_creator = music_creator
         self._playback: Playback | None = None
 
         view.on_load(self.load)
@@ -42,6 +47,7 @@ class PlaybackController:
         view.on_stop(self.stop)
 
     def load(self, file: MidiFile) -> None:
+        self._release_playback()
         try:
             self._playback = self._creator(file)
         except LoadFailedError:
@@ -49,6 +55,21 @@ class PlaybackController:
             self._feedback.show_error(
                 f'Não foi possível carregar o arquivo “{file.path()}”.'
                 ' Tente novamente ou escolha outro arquivo.'
+            )
+
+    def load_music(self, music: MusicTimeline) -> None:
+        self._release_playback()
+        if self._music_creator is None:
+            self._feedback.show_error(
+                'A reprodução FluidSynth não está configurada.'
+            )
+            return
+
+        try:
+            self._playback = self._music_creator(music)
+        except (OSError, RuntimeError, ValueError) as error:
+            self._feedback.show_error(
+                f'Não foi possível preparar a reprodução da música: {error}'
             )
 
     def play(self) -> None:
@@ -68,6 +89,17 @@ class PlaybackController:
             self._playback.stop()
         else:
             self._no_playback_error()
+
+    def _release_playback(self) -> None:
+        if self._playback is None:
+            return
+
+        close = getattr(self._playback, 'close', None)
+        if callable(close):
+            close()
+        else:
+            self._playback.stop()
+        self._playback = None
 
     def _no_playback_error(self) -> None:
         self._feedback.show_error(
