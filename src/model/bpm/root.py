@@ -14,9 +14,6 @@ class Bpm:
         self._value: int = value
         self._step: int = step
 
-    def current(self) -> int:
-        return self._value
-
     def value(self) -> int:
         return self._value
 

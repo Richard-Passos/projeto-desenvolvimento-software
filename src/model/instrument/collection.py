@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 
-from .root import Instrument
+from .root import Instrument, InstrumentId
 
 
 # TODO tests
@@ -31,3 +31,11 @@ class InstrumentCollection:
 
     def __iter__(self) -> Iterator[InstrumentItem]:
         return iter(self._items.values())
+
+
+def default_instrument_collection() -> InstrumentCollection:
+    collection = InstrumentCollection()
+    for instrument_id in InstrumentId:
+        name = instrument_id.name.replace('_', ' ').title()
+        collection.add(name, Instrument(instrument_id))
+    return collection

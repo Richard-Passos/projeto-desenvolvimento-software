@@ -1,10 +1,6 @@
 import unittest
 
-from .catalog import (
-    INSTRUMENTOS_GM,
-    InstrumentDefinition,
-    default_instrument_collection,
-)
+from .collection import default_instrument_collection
 from .root import Instrument, InstrumentId, InstrumentOutOfRangeError
 from utils.error import OutOfRangeError
 
@@ -42,19 +38,6 @@ class TestInstrument(unittest.TestCase):
 
 
 class TestInstrumentCatalog(unittest.TestCase):
-    def test_defines_all_128_general_midi_instruments(self) -> None:
-        self.assertEqual(len(INSTRUMENTOS_GM), 128)
-        self.assertEqual(
-            [item.programa_midi for item in INSTRUMENTOS_GM], list(range(128))
-        )
-        self.assertEqual(INSTRUMENTOS_GM[0].nome, 'Acoustic Grand Piano')
-
-    def test_validates_definition_bounds_and_labels(self) -> None:
-        with self.assertRaises(InstrumentOutOfRangeError):
-            InstrumentDefinition(128, 'Invalid', 'None')
-        with self.assertRaises(ValueError):
-            InstrumentDefinition(0, '', 'Pianos')
-
     def test_builds_compatible_instrument_collection(self) -> None:
         collection = default_instrument_collection()
         self.assertEqual(len(collection), 128)

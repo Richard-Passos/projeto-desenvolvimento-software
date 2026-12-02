@@ -8,7 +8,7 @@ import threading
 import time
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from model.playback import EventoMusical
@@ -38,7 +38,7 @@ class FluidSynthEventPlayer:
                 f"FluidSynth SoundFont not found: {self._soundfont_path}"
             )
 
-        self._dll_directory = None
+        self._dll_directory: Any = None
         self._synth = (
             self._create_synth(native_library_directory)
             if synthesizer is None
@@ -213,39 +213,30 @@ class FluidSynthEventPlayer:
                 not math.isfinite(event.tempo_em_segundos)
                 or event.tempo_em_segundos < 0
             ):
-                raise ValueError("Event times must be finite and non-negative.")
+                raise ValueError('Event times must be finite and non-negative.')
             if event.tempo_em_segundos < previous_time:
-                raise ValueError("FluidSynth events must be ordered by time.")
+                raise ValueError('FluidSynth events must be ordered by time.')
             if event.tipo not in valid_types:
-                raise ValueError(f"Unknown FluidSynth event type: {event.tipo}")
+                raise ValueError(f'Unknown FluidSynth event type: {event.tipo}')
             if event.canal not in range(4):
-                raise ValueError("FluidSynth channel must be between 0 and 3.")
+                raise ValueError('FluidSynth channel must be between 0 and 3.')
             if event.nota_midi is not None and event.nota_midi not in range(128):
-                raise ValueError("MIDI pitch must be between 0 and 127.")
+                raise ValueError('MIDI pitch must be between 0 and 127.')
             if event.id_midi is not None and event.id_midi not in range(128):
-                raise ValueError("MIDI program must be between 0 and 127.")
+                raise ValueError('MIDI program must be between 0 and 127.')
             if event.volume not in range(128):
-                raise ValueError("MIDI volume must be between 0 and 127.")
+                raise ValueError('MIDI volume must be between 0 and 127.')
             if (
                 event.tipo == TipoEventoMusical.DEFINIR_INSTRUMENTO.value
                 and event.id_midi is None
             ):
-                raise ValueError("Instrument event is missing its MIDI program.")
+                raise ValueError('Instrument event is missing its MIDI program.')
             if (
-                event.tipo
-                in (
-                    TipoEventoMusical.TOCAR_NOTA.value,
-                    TipoEventoMusical.PARAR_NOTA.value,
-                )
+                event.tipo != TipoEventoMusical.DEFINIR_INSTRUMENTO.value
                 and event.nota_midi is None
             ):
-                raise ValueError("Note event is missing its MIDI pitch.")
+                raise ValueError('Note event is missing its MIDI pitch.')
             previous_time = event.tempo_em_segundos
-
-    def _close_dll_directory(self) -> None:
-        if self._dll_directory is not None:
-            self._dll_directory.close()
-            self._dll_directory = None
 
     def _create_synth(
         self, native_library_directory: str | Path | None

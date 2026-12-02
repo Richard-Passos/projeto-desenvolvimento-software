@@ -86,16 +86,10 @@ def resolve_soundfont(explicit_path: str | Path | None = None) -> Path | None:
     candidates: list[Path] = []
     if explicit_path is not None:
         candidates.append(Path(explicit_path))
-    env_path = os.environ.get('SOUNDFONT_PATH')
-    if env_path:
+    if env_path := os.environ.get('SOUNDFONT_PATH'):
         candidates.append(Path(env_path))
-    candidates.append(
-        application_directory() / 'GeneralUser-GS' / 'GeneralUser-GS.sf2'
-    )
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return None
+    candidates.append(application_directory() / 'GeneralUser-GS' / 'GeneralUser-GS.sf2')
+    return next((c for c in candidates if c.is_file()), None)
 
 
 def default_music_rules(control: MusicControl) -> tuple[Rule, ...]:
@@ -116,11 +110,7 @@ def default_music_rules(control: MusicControl) -> tuple[Rule, ...]:
 def default_voices() -> VoiceCollection:
     return VoiceCollection(
         [
-            Voice(
-                Volume(100),
-                Octave(4),
-                Instrument(InstrumentId.ACOUSTIC_GRAND_PIANO),
-            )
+            Voice(Volume(100), Octave(4), Instrument(InstrumentId.ACOUSTIC_GRAND_PIANO))
             for _ in range(4)
         ]
     )
@@ -162,26 +152,49 @@ class PygameViewBridge(IViewObserver):
         self._on_export_text: ExportCallback[TextPath] | None = None
         self._on_export_midi: ExportCallback[MidiPath] | None = None
 
+        self._handlers: dict[str, Callable[[EventData], None]] = {
+            'PLAY_PRESSIONADO': lambda _: self._handle_play(),
+            'PAUSE_PRESSIONADO': lambda _: self._call(self._on_pause),
+            'STOP_PRESSIONADO': lambda _: self._call(self._on_stop),
+            'BPM_GLOBAL_ALTERADO': self._handle_bpm,
+            'VOZ_PAINEL_CLICADA': self._handle_select_voice,
+            'VOZ_CLICADA': self._handle_select_voice,
+            'INST_SELECIONADO': self._handle_select_instrument,
+            'PARAMETRO_VOZ_ALTERADO': self._handle_voice_param,
+            'VOLUME_GLOBAL_ALTERADO': lambda d: self._apply_all('volume', int(d.get('delta', 0))),
+            'OITAVA_GLOBAL_ALTERADA': lambda d: self._apply_all('oitava', int(d.get('delta', 0))),
+            'ATALHO_TECLADO': lambda d: self._janela.inserir_texto_cursor(str(d['atalho'])),
+            'COPIAR_TEXTO': lambda _: self._copy_text(),
+            'COLAR_TEXTO': lambda _: self._janela.colar_texto(self._clipboard.colar()),
+            'LIMPAR_TEXTO': lambda _: self._clear_text(),
+            'CARREGAR_TXT': lambda d: self._handle_load_txt(str(d.get('nome_arquivo', ''))),
+            'SALVAR_TXT': lambda d: self._handle_save_txt(str(d.get('nome_arquivo', ''))),
+            'EXPORTAR_MIDI': lambda d: self._handle_export_midi(str(d.get('nome_arquivo', ''))),
+        }
         self._janela.definir_observer(self)
 
-    # --- Feedback protocol ---
-    def show_success(self, text: str) -> None:
-        self._janela.definir_status(text)
+    # --- Feedback & Controller View Protocols ---
+    def show_success(self, text: str) -> None: self._janela.definir_status(text)
+    def show_error(self, text: str) -> None: self._janela.definir_status(text)
+    def on_bpm_decrease(self, action: Action) -> None: self._on_bpm_decrease = action
+    def on_bpm_increase(self, action: Action) -> None: self._on_bpm_increase = action
+    def show_bpm(self, bpm: int) -> None: self._janela.transporte.definir_bpm(bpm)
+    def on_select_instrument(self, voice: int, callback: Callable[[InstrumentId], None]) -> None: self._on_select_instrument[voice] = callback
+    def on_octave_decrease(self, voice: int, action: Action) -> None: self._on_octave_decrease[voice] = action
+    def on_octave_increase(self, voice: int, action: Action) -> None: self._on_octave_increase[voice] = action
+    def on_volume_decrease(self, voice: int, action: Action) -> None: self._on_volume_decrease[voice] = action
+    def on_volume_increase(self, voice: int, action: Action) -> None: self._on_volume_increase[voice] = action
+    def highlight_errors(self, errors: Errors) -> None: self._last_errors = tuple(errors)
+    def on_validate(self, callback: Callable[[str], bool]) -> None: self._on_validate = callback
+    def on_generate(self, callback: Callable[[str], MidiFile | None]) -> None: self._on_generate = callback
+    def on_load(self, callback: Callable[[MidiFile], None]) -> None: self._on_load = callback
+    def on_play(self, callback: Action) -> None: self._on_play = callback
+    def on_pause(self, callback: Action) -> None: self._on_pause = callback
+    def on_stop(self, callback: Action) -> None: self._on_stop = callback
+    def on_import_text(self, callback: Callable[[TextPath], str]) -> None: self._on_import_text = callback
+    def on_export_text(self, callback: ExportCallback[TextPath]) -> None: self._on_export_text = callback
+    def on_export_midi(self, callback: ExportCallback[MidiPath]) -> None: self._on_export_midi = callback
 
-    def show_error(self, text: str) -> None:
-        self._janela.definir_status(text)
-
-    # --- GlobalControlsController View protocol ---
-    def on_bpm_decrease(self, action: Action) -> None:
-        self._on_bpm_decrease = action
-
-    def on_bpm_increase(self, action: Action) -> None:
-        self._on_bpm_increase = action
-
-    def show_bpm(self, bpm: int) -> None:
-        self._janela.transporte.definir_bpm(bpm)
-
-    # --- VoicesController View protocol ---
     def set_voice(self, voice: int, details: Voice) -> None:
         self._janela.vozes.voz(voice).sincronizar(
             volume=details.volume().value(),
@@ -189,193 +202,92 @@ class PygameViewBridge(IViewObserver):
             instrumento=details.instrument().id(),
         )
         if voice == self._janela.vozes.voz_ativa:
-            self._janela.instrumentos.instrumento_selecionado = (
-                details.instrument().id()
-            )
+            self._janela.instrumentos.instrumento_selecionado = details.instrument().id()
 
-    def on_select_instrument(
-        self, voice: int, callback: Callable[[InstrumentId], None]
-    ) -> None:
-        self._on_select_instrument[voice] = callback
-
-    def on_octave_decrease(self, voice: int, action: Action) -> None:
-        self._on_octave_decrease[voice] = action
-
-    def on_octave_increase(self, voice: int, action: Action) -> None:
-        self._on_octave_increase[voice] = action
-
-    def on_volume_decrease(self, voice: int, action: Action) -> None:
-        self._on_volume_decrease[voice] = action
-
-    def on_volume_increase(self, voice: int, action: Action) -> None:
-        self._on_volume_increase[voice] = action
-
-    # --- ValidatorController View protocol ---
-    def highlight_errors(self, errors: Errors) -> None:
-        self._last_errors = tuple(errors)
-
-    def on_validate(self, callback: Callable[[str], bool]) -> None:
-        self._on_validate = callback
-
-    # --- MusicGeneratorController View protocol ---
-    def on_generate(self, callback: Callable[[str], MidiFile | None]) -> None:
-        self._on_generate = callback
-
-    # --- PlaybackController View protocol ---
-    def on_load(self, callback: Callable[[MidiFile], None]) -> None:
-        self._on_load = callback
-
-    def on_play(self, callback: Action) -> None:
-        self._on_play = callback
-
-    def on_pause(self, callback: Action) -> None:
-        self._on_pause = callback
-
-    def on_stop(self, callback: Action) -> None:
-        self._on_stop = callback
-
-    # --- ImporterController / ExporterController View protocols ---
-    def on_import_text(self, callback: Callable[[TextPath], str]) -> None:
-        self._on_import_text = callback
-
-    def on_export_text(self, callback: ExportCallback[TextPath]) -> None:
-        self._on_export_text = callback
-
-    def on_export_midi(self, callback: ExportCallback[MidiPath]) -> None:
-        self._on_export_midi = callback
-
-    # --- IViewObserver event dispatch ---
     def notificar_evento(self, tipo_evento: str, dados: EventData) -> None:
-        if tipo_evento == 'PLAY_PRESSIONADO':
-            self._handle_play()
-        elif tipo_evento == 'PAUSE_PRESSIONADO':
-            if self._on_pause is not None:
-                self._on_pause()
-        elif tipo_evento == 'STOP_PRESSIONADO':
-            if self._on_stop is not None:
-                self._on_stop()
-        elif tipo_evento == 'BPM_GLOBAL_ALTERADO':
-            delta = int(dados.get('delta', 0))
-            if delta > 0 and self._on_bpm_increase is not None:
-                self._on_bpm_increase()
-            elif delta < 0 and self._on_bpm_decrease is not None:
-                self._on_bpm_decrease()
-        elif tipo_evento in ('VOZ_PAINEL_CLICADA', 'VOZ_CLICADA'):
-            voz = int(dados['voz'])
-            self._janela.selecionar_voz(voz)
-            self._janela.instrumentos.instrumento_selecionado = (
-                self._janela.vozes.voz(voz).estado.instrumento
-            )
-        elif tipo_evento == 'INST_SELECIONADO':
-            voz = self._janela.vozes.voz_ativa
-            callback = self._on_select_instrument.get(voz)
-            if callback is not None:
-                callback(InstrumentId(int(dados['instrumento'])))
-        elif tipo_evento == 'PARAMETRO_VOZ_ALTERADO':
-            self._handle_voice_param(dados)
-        elif tipo_evento == 'VOLUME_GLOBAL_ALTERADO':
-            self._apply_all_voices('volume', int(dados.get('delta', 0)))
-        elif tipo_evento == 'OITAVA_GLOBAL_ALTERADA':
-            self._apply_all_voices('oitava', int(dados.get('delta', 0)))
-        elif tipo_evento == 'ATALHO_TECLADO':
-            self._janela.inserir_texto_cursor(str(dados['atalho']))
-        elif tipo_evento == 'COPIAR_TEXTO':
-            self._clipboard.copiar(self._janela.copiar_texto())
-            self._janela.definir_status('Texto copiado.')
-        elif tipo_evento == 'COLAR_TEXTO':
-            self._janela.colar_texto(self._clipboard.colar())
-        elif tipo_evento == 'LIMPAR_TEXTO':
-            self._janela.limpar_texto()
-            self._janela.definir_status('Editor limpo.')
-        elif tipo_evento == 'CARREGAR_TXT':
-            self._handle_load_txt(str(dados.get('nome_arquivo', '')))
-        elif tipo_evento == 'SALVAR_TXT':
-            self._handle_save_txt(str(dados.get('nome_arquivo', '')))
-        elif tipo_evento == 'EXPORTAR_MIDI':
-            self._handle_export_midi(str(dados.get('nome_arquivo', '')))
+        if handler := self._handlers.get(tipo_evento):
+            handler(dados)
+
+    @staticmethod
+    def _call(action: Action | None, times: int = 1) -> None:
+        if action is not None:
+            for _ in range(times):
+                action()
+
+    def _copy_text(self) -> None:
+        self._clipboard.copiar(self._janela.copiar_texto())
+        self._janela.definir_status('Texto copiado.')
+
+    def _clear_text(self) -> None:
+        self._janela.limpar_texto()
+        self._janela.definir_status('Editor limpo.')
+
+    def _handle_bpm(self, dados: EventData) -> None:
+        delta = int(dados.get('delta', 0))
+        if delta > 0:
+            self._call(self._on_bpm_increase)
+        elif delta < 0:
+            self._call(self._on_bpm_decrease)
+
+    def _handle_select_voice(self, dados: EventData) -> None:
+        voz = int(dados['voz'])
+        self._janela.selecionar_voz(voz)
+        self._janela.instrumentos.instrumento_selecionado = self._janela.vozes.voz(voz).estado.instrumento
+
+    def _handle_select_instrument(self, dados: EventData) -> None:
+        if cb := self._on_select_instrument.get(self._janela.vozes.voz_ativa):
+            cb(InstrumentId(int(dados['instrumento'])))
+
+    def _handle_voice_param(self, dados: EventData) -> None:
+        voz, param, delta = int(dados['voz']), str(dados['parametro']), int(dados.get('delta', 0))
+        actions = {
+            'oitava': (self._on_octave_decrease, self._on_octave_increase),
+            'volume': (self._on_volume_decrease, self._on_volume_increase),
+        }.get(param)
+        if actions is not None and delta != 0:
+            self._call(actions[delta > 0].get(voz), abs(delta))
+
+    def _apply_all(self, parametro: str, delta: int) -> None:
+        for voz in range(4):
+            self._handle_voice_param({'voz': voz, 'parametro': parametro, 'delta': delta})
 
     def _handle_play(self) -> None:
         text = self._janela.texto()
         if not text.strip():
             self._janela.definir_status('Digite notas no editor antes de reproduzir.')
             return
-
         if self._on_validate is not None and not self._on_validate(text):
-            self._janela.definir_status(
-                'Texto inválido: confira os comandos e o limite de linhas.'
-            )
+            self._janela.definir_status('Texto inválido: confira os comandos e o limite de linhas.')
             return
-
         if self._on_generate is None:
             return
-
         self._data_directory.mkdir(parents=True, exist_ok=True)
         midi_file = self._on_generate(text)
         if midi_file is None:
             return
-
         if not self._use_fluidsynth and self._on_load is not None:
             self._on_load(midi_file)
+        self._call(self._on_play)
 
-        if self._on_play is not None:
-            self._on_play()
-
-    def _handle_voice_param(self, dados: EventData) -> None:
-        voz = int(dados['voz'])
-        parametro = str(dados['parametro'])
-        delta = int(dados.get('delta', 0))
-        if parametro == 'oitava':
-            self._step_action(
-                self._on_octave_increase.get(voz)
-                if delta > 0
-                else self._on_octave_decrease.get(voz),
-                abs(delta),
-            )
-        elif parametro == 'volume':
-            self._step_action(
-                self._on_volume_increase.get(voz)
-                if delta > 0
-                else self._on_volume_decrease.get(voz),
-                abs(delta),
-            )
-
-    def _apply_all_voices(self, parametro: str, delta: int) -> None:
-        for voz in range(4):
-            self._handle_voice_param(
-                {'voz': voz, 'parametro': parametro, 'delta': delta}
-            )
-
-    @staticmethod
-    def _step_action(action: Action | None, steps: int) -> None:
-        if action is None:
-            return
-        for _ in range(steps):
-            action()
-
-    def _resolve_file_name(self, name: str, default_stem: str, ext: str) -> Path:
-        raw = name.strip() or f'{default_stem}{ext}'
-        path = Path(raw)
+    def _resolve_file(self, name: str, default_stem: str, ext: str) -> Path:
+        path = Path(name.strip() or f'{default_stem}{ext}')
         if path.suffix.lower() != ext:
             path = path.with_suffix(ext)
-        if not path.is_absolute():
-            path = self._data_directory / path
-        return path
+        return path if path.is_absolute() else self._data_directory / path
 
     def _handle_load_txt(self, nome: str) -> None:
         if self._on_import_text is None:
             return
-        target = self._resolve_file_name(nome, 'composicao', '.txt')
-        content = self._on_import_text(TextPath(str(target)))
-        if content:
+        target = self._resolve_file(nome, 'composicao', '.txt')
+        if content := self._on_import_text(TextPath(str(target))):
             self._janela.definir_texto(content)
             self._janela.definir_nome_arquivo(target.name)
             self._janela.definir_status(f'Arquivo carregado: {target.name}')
 
     def _handle_save_txt(self, nome: str) -> None:
         self._data_directory.mkdir(parents=True, exist_ok=True)
-        target = self._resolve_file_name(nome, 'composicao', '.txt')
-        text_file = TextFile(TextPath(str(target)))
-        if text_file.write(self._janela.texto()):
+        target = self._resolve_file(nome, 'composicao', '.txt')
+        if TextFile(TextPath(str(target))).write(self._janela.texto()):
             self._janela.definir_nome_arquivo(target.name)
             self._janela.definir_status(f'Arquivo salvo: {target.name}')
         else:
@@ -389,10 +301,9 @@ class PygameViewBridge(IViewObserver):
             self._janela.definir_status('Digite notas antes de exportar MIDI.')
             return
         self._data_directory.mkdir(parents=True, exist_ok=True)
-        midi_file = self._on_generate(text)
-        if midi_file is None:
+        if self._on_generate(text) is None:
             return
-        target = self._resolve_file_name(nome, 'composicao', '.mid')
+        target = self._resolve_file(nome, 'composicao', '.mid')
         if target.resolve() == Path(self._working_midi_path.full()).resolve():
             self._janela.definir_status(f'Arquivo "{target.name}" exportado com sucesso!')
             return
@@ -427,22 +338,12 @@ def create_application(
     data_dir = data_directory or (application_directory() / 'dados')
     working_midi = MidiPath(str(data_dir / 'atual.mid'))
 
-    resolved_sf2 = (
-        None
-        if music_playback_creator is not None
-        else resolve_soundfont(soundfont_path)
-    )
+    resolved_sf2 = None if music_playback_creator is not None else resolve_soundfont(soundfont_path)
     if music_playback_creator is None and resolved_sf2 is not None:
         sf2 = resolved_sf2
-
-        def _create_fluidsynth(timeline: MusicTimeline) -> Playback:
-            return MusicTimelineFluidSynthPlayback(
-                timeline,
-                sf2,
-                native_library_directory=native_library_directory,
-            )
-
-        music_playback_creator = _create_fluidsynth
+        music_playback_creator = lambda tl: MusicTimelineFluidSynthPlayback(
+            tl, sf2, native_library_directory=native_library_directory
+        )
 
     if midi_playback_creator is None:
 
@@ -456,13 +357,8 @@ def create_application(
         midi_playback_creator = _create_pygame_midi
 
     voices_collection = default_voices()
-    music = Music(Bpm(Bpm.DEFAULT), voices_collection)
-    music_control = MusicControl(music)
+    music_control = MusicControl(Music(Bpm(Bpm.DEFAULT), voices_collection))
     rules: Sequence[Rule] = default_music_rules(music_control)
-    parser = TextParser(music_control, TextCommander(rules))
-    validator_model = TextValidator(rules)
-    limiter = TextLimiter()
-
     janela = JanelaPrincipalView()
     use_fluidsynth = music_playback_creator is not None
     bridge = PygameViewBridge(
@@ -472,48 +368,33 @@ def create_application(
         clipboard=clipboard,
         use_fluidsynth=use_fluidsynth,
     )
-
     playback = PlaybackController(
-        bridge,
-        bridge,
-        midi_playback_creator,
-        music_creator=music_playback_creator,
+        bridge, bridge, midi_playback_creator, music_creator=music_playback_creator
     )
     music_generator = MusicGeneratorController(
         bridge,
         bridge,
         working_midi,
-        parser,
+        TextParser(music_control, TextCommander(rules)),
         MidiFileGenerator(),
         on_timeline_generated=playback.load_music if use_fluidsynth else None,
     )
-    global_controls = GlobalControlsController(bridge, music_control)
-    voices = VoicesController(bridge, voices_collection)
-    validator = ValidatorController(bridge, validator_model, limiter)
-    importer = ImporterController(bridge, bridge, TextFileReader())
-    exporter = ExporterController(bridge, bridge, ShutilCopier())
-
     return WiredApplication(
         janela=janela,
         bridge=bridge,
-        global_controls=global_controls,
-        voices=voices,
-        validator=validator,
+        global_controls=GlobalControlsController(bridge, music_control),
+        voices=VoicesController(bridge, voices_collection),
+        validator=ValidatorController(bridge, TextValidator(rules), TextLimiter()),
         music_generator=music_generator,
         playback=playback,
-        importer=importer,
-        exporter=exporter,
+        importer=ImporterController(bridge, bridge, TextFileReader()),
+        exporter=ExporterController(bridge, bridge, ShutilCopier()),
     )
 
 
 def main(configuracao: ConfiguracaoAplicacao | None = None) -> None:
     app = create_application()
-    loop = LoopPygame(
-        app.janela,
-        configuracao=configuracao,
-        on_close=app.close,
-    )
-    loop.executar()
+    LoopPygame(app.janela, configuracao=configuracao, on_close=app.close).executar()
 
 
 if __name__ == '__main__':

@@ -46,7 +46,7 @@ class MidiFileGenerator:
         )
 
     def _add_note(self, channel: int, start: int, note: Note) -> None:
-        pitch = max(0, min(127, note.id() + 12 * (note.octave().current() - 4)))
+        pitch = max(0, min(127, note.id() + 12 * (note.octave().value() - 4)))
         self._file.addNote(
             track=self.TRACK,
             channel=channel,

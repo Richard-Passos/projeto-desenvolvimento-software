@@ -41,14 +41,9 @@ class TestBpm(unittest.TestCase):
     def test_supports_a_custom_step_without_changing_remote_keyword_api(self) -> None:
         bpm = Bpm(value=120, step=5)
 
-        self.assertEqual(bpm.increase().current(), 125)
-        self.assertEqual(bpm.decrease().current(), 115)
+        self.assertEqual(bpm.increase().value(), 125)
+        self.assertEqual(bpm.decrease().value(), 115)
         self.assertEqual(bpm.value(), 120)
-
-    def test_current_aliases_value(self) -> None:
-        bpm = Bpm(value=120)
-
-        self.assertEqual(bpm.current(), bpm.value())
 
     def test_specific_range_error_remains_catchable_as_shared_error(self) -> None:
         with self.assertRaises(OutOfRangeError):
