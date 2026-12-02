@@ -180,10 +180,31 @@ class RenderizadorPygame:
 
         try:
             selecao = editor.intervalo_selecao()
+            erros_por_linha: dict[int, list[tuple[int, int]]] = {}
+            for err_linha, err_ini, err_fim in editor.erros():
+                erros_por_linha.setdefault(err_linha, []).append((err_ini, err_fim))
             for idx, (inicio, linha) in enumerate(linhas):
                 y = y_texto + (idx - self._linha_rolagem) * linha_altura
                 if y + altura_fonte <= area.top or y >= area.bottom:
                     continue
+                for err_ini, err_fim in erros_por_linha.get(idx, ()):
+                    c1 = max(0, min(err_ini, len(linha)))
+                    c2 = min(len(linha), err_fim + 1 if err_fim < len(linha) else err_fim)
+                    if c1 < c2:
+                        ex1 = x_texto + self.fonte_pequena.size(linha[:c1])[0]
+                        ex2 = x_texto + self.fonte_pequena.size(linha[:c2])[0]
+                        larg = max(4, ex2 - ex1)
+                    else:
+                        ex1 = x_texto
+                        larg = max(8, round(12 * s))
+                    pygame.draw.rect(tela, (125, 36, 36), (ex1, y, larg, altura_fonte))
+                    pygame.draw.line(
+                        tela,
+                        (255, 95, 95),
+                        (ex1, y + altura_fonte - 1),
+                        (ex1 + larg, y + altura_fonte - 1),
+                        max(1, round(2 * s)),
+                    )
                 if selecao is not None:
                     a = max(0, selecao[0] - inicio)
                     b = min(len(linha), selecao[1] - inicio)

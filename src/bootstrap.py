@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections.abc import Callable, Sequence
@@ -53,7 +54,7 @@ from model.rule.music import (
     VolumeDoubleRule,
 )
 from model.text_commander import TextCommander
-from model.text_file import TextFile, TextFileReader
+from model.text_file import ReadFailedError, TextFile, TextFileReader
 from model.text_limiter import TextLimiter
 from model.text_parser import TextParser
 from model.text_validator import TextValidator
@@ -116,6 +117,48 @@ def default_voices() -> VoiceCollection:
     )
 
 
+class SessionStore:
+    """Persists the last document path and v2 editor-text JSON payload."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._file = TextFile(TextPath(str(path)))
+
+    def exists(self) -> bool:
+        return self._path.exists()
+
+    def save(self, current_file: Path | None, text: str) -> bool:
+        path_line = '' if current_file is None else str(current_file)
+        if '\n' in path_line:
+            return False
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return False
+        payload = json.dumps({'version': 2, 'text': text}, ensure_ascii=False)
+        return self._file.write(f'{path_line}\n{payload}')
+
+    def load(self) -> tuple[Path | None, str] | None:
+        try:
+            content = self._file.read()
+        except ReadFailedError:
+            return None
+        path_line, sep, raw = content.partition('\n')
+        if not sep:
+            return None
+        try:
+            payload: object = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+        if not (
+            isinstance(payload, dict)
+            and payload.get('version') == 2
+            and isinstance(payload.get('text'), str)
+        ):
+            return None
+        return (Path(path_line) if path_line else None, payload['text'])
+
+
 class PygameViewBridge(IViewObserver):
     """Bridges JanelaPrincipalView observer events to the 7 MVC controllers."""
 
@@ -127,12 +170,15 @@ class PygameViewBridge(IViewObserver):
         working_midi_path: MidiPath,
         clipboard: Clipboard | None = None,
         use_fluidsynth: bool = False,
+        session: SessionStore | None = None,
     ) -> None:
         self._janela = janela
         self._data_directory = data_directory
         self._working_midi_path = working_midi_path
         self._clipboard: Clipboard = clipboard or ClipboardPygame()
         self._use_fluidsynth = use_fluidsynth
+        self._session = session
+        self._current_file: Path | None = None
         self._last_errors: Errors = ()
 
         self._on_bpm_decrease: Action | None = None
@@ -165,13 +211,14 @@ class PygameViewBridge(IViewObserver):
             'OITAVA_GLOBAL_ALTERADA': lambda d: self._apply_all('oitava', int(d.get('delta', 0))),
             'ATALHO_TECLADO': lambda d: self._janela.inserir_texto_cursor(str(d['atalho'])),
             'COPIAR_TEXTO': lambda _: self._copy_text(),
-            'COLAR_TEXTO': lambda _: self._janela.colar_texto(self._clipboard.colar()),
+            'COLAR_TEXTO': lambda _: self._paste_text(),
             'LIMPAR_TEXTO': lambda _: self._clear_text(),
             'CARREGAR_TXT': lambda d: self._handle_load_txt(str(d.get('nome_arquivo', ''))),
             'SALVAR_TXT': lambda d: self._handle_save_txt(str(d.get('nome_arquivo', ''))),
             'EXPORTAR_MIDI': lambda d: self._handle_export_midi(str(d.get('nome_arquivo', ''))),
         }
         self._janela.definir_observer(self)
+        self._restore_session()
 
     # --- Feedback & Controller View Protocols ---
     def show_success(self, text: str) -> None: self._janela.definir_status(text)
@@ -184,7 +231,9 @@ class PygameViewBridge(IViewObserver):
     def on_octave_increase(self, voice: int, action: Action) -> None: self._on_octave_increase[voice] = action
     def on_volume_decrease(self, voice: int, action: Action) -> None: self._on_volume_decrease[voice] = action
     def on_volume_increase(self, voice: int, action: Action) -> None: self._on_volume_increase[voice] = action
-    def highlight_errors(self, errors: Errors) -> None: self._last_errors = tuple(errors)
+    def highlight_errors(self, errors: Errors) -> None:
+        self._last_errors = tuple(errors)
+        self._janela.editor.definir_erros(self._last_errors)
     def on_validate(self, callback: Callable[[str], bool]) -> None: self._on_validate = callback
     def on_generate(self, callback: Callable[[str], MidiFile | None]) -> None: self._on_generate = callback
     def on_load(self, callback: Callable[[MidiFile], None]) -> None: self._on_load = callback
@@ -214,9 +263,31 @@ class PygameViewBridge(IViewObserver):
             for _ in range(times):
                 action()
 
+    def save_session(self) -> bool:
+        if self._session is None:
+            return True
+        return self._session.save(self._current_file, self._janela.texto())
+
+    def _restore_session(self) -> None:
+        if self._session is None or not self._session.exists():
+            return
+        loaded = self._session.load()
+        if loaded is None:
+            self._janela.definir_status('A sessão salva está inválida.')
+            return
+        saved_path, text = loaded
+        self._current_file = saved_path
+        self._janela.definir_texto(text)
+        if saved_path is not None:
+            self._janela.definir_nome_arquivo(saved_path.name)
+
     def _copy_text(self) -> None:
         self._clipboard.copiar(self._janela.copiar_texto())
         self._janela.definir_status('Texto copiado.')
+
+    def _paste_text(self) -> None:
+        if texto := self._clipboard.colar():
+            self._janela.colar_texto(texto)
 
     def _clear_text(self) -> None:
         self._janela.limpar_texto()
@@ -251,13 +322,29 @@ class PygameViewBridge(IViewObserver):
         for voz in range(4):
             self._handle_voice_param({'voz': voz, 'parametro': parametro, 'delta': delta})
 
+    def _validate_text(self, text: str) -> bool:
+        if self._on_validate is None or self._on_validate(text):
+            return True
+        if self._last_errors:
+            row, start, _ = self._last_errors[0]
+            if row >= TextLimiter.ROWS:
+                status = (
+                    f'Limite excedido na linha {row + 1} '
+                    f'(máximo de {TextLimiter.ROWS} vozes/linhas).'
+                )
+            else:
+                status = f'Erro de validação na linha {row + 1}, coluna {start + 1}.'
+        else:
+            status = 'Texto inválido: confira os comandos e o limite de linhas.'
+        self._janela.definir_status(status)
+        return False
+
     def _handle_play(self) -> None:
         text = self._janela.texto()
         if not text.strip():
             self._janela.definir_status('Digite notas no editor antes de reproduzir.')
             return
-        if self._on_validate is not None and not self._on_validate(text):
-            self._janela.definir_status('Texto inválido: confira os comandos e o limite de linhas.')
+        if not self._validate_text(text):
             return
         if self._on_generate is None:
             return
@@ -280,6 +367,7 @@ class PygameViewBridge(IViewObserver):
             return
         target = self._resolve_file(nome, 'composicao', '.txt')
         if content := self._on_import_text(TextPath(str(target))):
+            self._current_file = target
             self._janela.definir_texto(content)
             self._janela.definir_nome_arquivo(target.name)
             self._janela.definir_status(f'Arquivo carregado: {target.name}')
@@ -288,6 +376,7 @@ class PygameViewBridge(IViewObserver):
         self._data_directory.mkdir(parents=True, exist_ok=True)
         target = self._resolve_file(nome, 'composicao', '.txt')
         if TextFile(TextPath(str(target))).write(self._janela.texto()):
+            self._current_file = target
             self._janela.definir_nome_arquivo(target.name)
             self._janela.definir_status(f'Arquivo salvo: {target.name}')
         else:
@@ -299,6 +388,8 @@ class PygameViewBridge(IViewObserver):
         text = self._janela.texto()
         if not text.strip():
             self._janela.definir_status('Digite notas antes de exportar MIDI.')
+            return
+        if not self._validate_text(text):
             return
         self._data_directory.mkdir(parents=True, exist_ok=True)
         if self._on_generate(text) is None:
@@ -322,8 +413,14 @@ class WiredApplication:
     importer: ImporterController
     exporter: ExporterController
 
+    def save_session(self) -> bool:
+        return self.bridge.save_session()
+
     def close(self) -> None:
-        self.playback.close()
+        try:
+            self.bridge.save_session()
+        finally:
+            self.playback.close()
 
 
 def create_application(
@@ -367,6 +464,7 @@ def create_application(
         working_midi_path=working_midi,
         clipboard=clipboard,
         use_fluidsynth=use_fluidsynth,
+        session=SessionStore(data_dir / 'session.txt'),
     )
     playback = PlaybackController(
         bridge, bridge, midi_playback_creator, music_creator=music_playback_creator

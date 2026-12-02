@@ -91,6 +91,30 @@ class TestPygameView(unittest.TestCase):
         finally:
             pygame.font.quit()
 
+    def test_editor_stores_and_clears_validation_errors(self) -> None:
+        editor = self._janela.editor
+        editor.definir_texto('C:2\n\n\n\nD:2')
+        editor.definir_erros([(0, 0, 2), (4, 0, 3)])
+        self.assertEqual(editor.erros(), ((0, 0, 2), (4, 0, 3)))
+
+        editor.inserir_texto_cursor(' ')
+        self.assertEqual(editor.erros(), ())
+
+        editor.definir_erros([(0, 0, 1)])
+        editor.definir_texto('E:2')
+        self.assertEqual(editor.erros(), ())
+
+    def test_renderer_draws_character_and_excess_line_errors_offscreen(self) -> None:
+        pygame.font.init()
+        try:
+            renderizador = RenderizadorPygame(self._janela)
+            self._janela.definir_texto('C:2 D:2\n\n\n\n')
+            self._janela.editor.definir_erros([(0, 0, 2), (4, 0, 0)])
+            tela = pygame.Surface((1280, 720))
+            renderizador.desenhar(tela)
+        finally:
+            pygame.font.quit()
+
 
 if __name__ == '__main__':
     unittest.main()

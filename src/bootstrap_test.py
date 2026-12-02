@@ -138,6 +138,75 @@ class TestBootstrapIntegration(unittest.TestCase):
         bpms = dict(self._played_timelines[-1].bpms())
         self.assertEqual({k: v.value() for k, v in bpms.items()}, {0: 130})
 
+    def test_saves_and_restores_session_across_launches(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_nome_arquivo('tema.txt')
+        app.janela.definir_texto('C:3 D:3\nE:3')
+        app.janela.barra_superior.salvar_txt()
+        app.close()
+
+        restored = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        self.assertEqual(restored.janela.texto(), 'C:3 D:3\nE:3')
+        self.assertEqual(restored.janela.barra_superior.nome_arquivo, 'tema.txt')
+
+    def test_corrupted_session_sets_status_without_raising(self) -> None:
+        (self._data_dir / 'session.txt').write_text('not-valid-session', encoding='utf-8')
+
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        self.assertEqual(app.janela.texto(), '')
+        self.assertEqual(app.janela.status, 'A sessão salva está inválida.')
+
+    def test_validation_error_blocks_play_and_export_and_clears_on_edit(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:3\nD:3\nE:3\nF:3\nG:3')
+
+        app.janela.transporte.play()
+        self.assertEqual(len(self._played_timelines), 0)
+        self.assertTrue(app.janela.editor.erros())
+        self.assertIn('linha 5', app.janela.status)
+
+        app.janela.barra_superior.exportar_midi()
+        self.assertFalse((self._data_dir / 'composicao.mid').exists())
+
+        app.janela.inserir_texto_cursor(' ')
+        self.assertEqual(app.janela.editor.erros(), ())
+
+    def test_empty_clipboard_paste_preserves_selected_text(self) -> None:
+        app = create_application(
+            data_directory=self._data_dir,
+            clipboard=self._clipboard,
+            midi_playback_creator=self._midi_creator,
+            music_playback_creator=self._music_creator,
+        )
+        app.janela.definir_texto('C:3 D:3')
+        app.janela.editor.selecionar_tudo()
+        self._clipboard.value = ''
+
+        app.janela.editor.solicitar_colagem()
+
+        self.assertEqual(app.janela.texto(), 'C:3 D:3')
+        self.assertTrue(app.janela.editor.tem_selecao())
+
 
 if __name__ == '__main__':
     unittest.main()

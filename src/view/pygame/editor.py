@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from view.root import EventData, Observer
 
 
@@ -10,6 +12,7 @@ class PainelTextoView:
         self._cursor = 0
         self._selection_anchor: int | None = None
         self._preferred_column: int | None = None
+        self._erros: tuple[tuple[int, int, int], ...] = ()
 
     def definir_observer(self, observer: Observer) -> None:
         self._observer = observer
@@ -22,6 +25,13 @@ class PainelTextoView:
         self._cursor = len(self._texto)
         self._selection_anchor = None
         self._preferred_column = None
+        self._erros = ()
+
+    def definir_erros(self, erros: Sequence[tuple[int, int, int]]) -> None:
+        self._erros = tuple(erros)
+
+    def erros(self) -> tuple[tuple[int, int, int], ...]:
+        return self._erros
 
     def copiar_texto(self) -> str:
         selecao = self.intervalo_selecao()
@@ -59,6 +69,7 @@ class PainelTextoView:
         self._cursor = 0
         self._selection_anchor = None
         self._preferred_column = None
+        self._erros = ()
 
     def inserir_texto_cursor(self, texto: str) -> None:
         texto = self._normalizar_quebras_de_linha(texto)
@@ -71,6 +82,7 @@ class PainelTextoView:
         self._cursor = inicio + len(texto)
         self._selection_anchor = None
         self._preferred_column = None
+        self._erros = ()
 
     @staticmethod
     def _normalizar_quebras_de_linha(texto: str) -> str:
@@ -176,6 +188,7 @@ class PainelTextoView:
         self._cursor = inicio
         self._selection_anchor = None
         self._preferred_column = None
+        self._erros = ()
 
     def _emitir(self, evento: str, dados: EventData) -> None:
         if self._observer is not None:
