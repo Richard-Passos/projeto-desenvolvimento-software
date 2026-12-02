@@ -28,7 +28,7 @@ class MusicControl:
         self._index = -1
         return MusicTimeline(self._bpms, voices)
 
-    def rest(self, duration: int) -> None:
+    def rest(self, duration: float) -> None:
         self.voice_control().rest(duration)
 
     def redo(self) -> None:

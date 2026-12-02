@@ -147,7 +147,7 @@ class TestMusicTimelineEventAdapter(unittest.TestCase):
             [
                 (0.0, TipoEventoMusical.DEFINIR_INSTRUMENTO.value, 0),
                 (1.5, TipoEventoMusical.TOCAR_NOTA.value, 0),
-                (2.5, TipoEventoMusical.PARAR_NOTA.value, 0),
+                (5.5, TipoEventoMusical.PARAR_NOTA.value, 0),
             ],
         )
         self.assertEqual(
@@ -196,6 +196,33 @@ class TestMusicTimelineEventAdapter(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, 'at most 4 voices'):
             self._adapter.convert(music)
+
+    def test_consecutive_notes_have_no_silent_gaps_across_figures(self) -> None:
+        from model.voice import Voice, VoiceControl
+
+        control = VoiceControl(Voice(Volume(100), Octave(4), Instrument(0)))
+        control.add_note(NoteId.C, 2)  # half note: 2 beats -> 0.0..1.0s at 120 BPM
+        control.add_note(NoteId.D, 3)  # quarter note: 1 beat -> 1.0..1.5s
+        control.add_note(NoteId.E, 4)  # eighth note: 0.5 beat -> 1.5..1.75s
+        music = MusicTimeline(Timeline(Bpm(120)), [control.timeline()])
+
+        events = self._adapter.convert(music)
+        note_events = [
+            (e.tempo_em_segundos, e.tipo, e.nota_midi)
+            for e in events
+            if e.tipo != TipoEventoMusical.DEFINIR_INSTRUMENTO.value
+        ]
+        self.assertEqual(
+            note_events,
+            [
+                (0.0, TipoEventoMusical.TOCAR_NOTA.value, NoteId.C.value),
+                (1.0, TipoEventoMusical.PARAR_NOTA.value, NoteId.C.value),
+                (1.0, TipoEventoMusical.TOCAR_NOTA.value, NoteId.D.value),
+                (1.5, TipoEventoMusical.PARAR_NOTA.value, NoteId.D.value),
+                (1.5, TipoEventoMusical.TOCAR_NOTA.value, NoteId.E.value),
+                (1.75, TipoEventoMusical.PARAR_NOTA.value, NoteId.E.value),
+            ],
+        )
 
 
 class TestMusicTimelineFluidSynthPlayback(unittest.TestCase):

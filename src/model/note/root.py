@@ -32,6 +32,7 @@ class NoteId(IntEnum):
 class Note:
     MIN_DURATION: int = 1
     MAX_DURATION: int = 7
+    BEATS_PER_WHOLE_NOTE: float = 4.0
 
     def __init__(
         self, id: NoteId, duration: int, volume: Volume, octave: Octave
@@ -51,6 +52,9 @@ class Note:
 
     def duration(self) -> float:
         return 1.0 / 2.0 ** (self._duration - 1)
+
+    def beats(self) -> float:
+        return self.duration() * self.BEATS_PER_WHOLE_NOTE
 
     def volume(self) -> Volume:
         return self._volume

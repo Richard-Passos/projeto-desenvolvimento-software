@@ -8,7 +8,7 @@ from model.playback.root import EventoMusical, TipoEventoMusical
 
 @dataclass(frozen=True)
 class _TempoSegment:
-    start: int
+    start: float
     bpm: int
     seconds_at_start: float
 
@@ -42,7 +42,7 @@ class MusicTimelineEventAdapter:
 
             for start, note in sorted(voice.notes()):
                 self._validate_start(start)
-                duration = note.duration()
+                duration = note.beats()
                 if duration <= 0:
                     raise ValueError("Note duration must be greater than zero.")
 
@@ -105,9 +105,9 @@ class MusicTimelineEventAdapter:
 
     @staticmethod
     def _seconds_at(
-        beat: int | float,
+        beat: float,
         segments: Sequence[_TempoSegment],
-        starts: Sequence[int],
+        starts: Sequence[float],
     ) -> float:
         index = bisect_right(starts, beat) - 1
         segment = segments[index]
@@ -116,6 +116,6 @@ class MusicTimelineEventAdapter:
         )
 
     @staticmethod
-    def _validate_start(start: int) -> None:
+    def _validate_start(start: float) -> None:
         if start < 0:
             raise ValueError("Musical events cannot start before beat zero.")

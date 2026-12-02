@@ -29,6 +29,7 @@ class TestNote(unittest.TestCase):
             duration = i + 1
             note = Note(NoteId.C, duration, self._volume, self._octave)
             self.assertEqual(note.duration(), expected)
+            self.assertEqual(note.beats(), expected * Note.BEATS_PER_WHOLE_NOTE)
 
     def test_rejects_durations_outside_the_limits(self) -> None:
         with self.assertRaises(DurationOutOfRangeError):
