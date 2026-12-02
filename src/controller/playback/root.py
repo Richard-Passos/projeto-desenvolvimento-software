@@ -1,6 +1,6 @@
 import threading
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from model.midi_file import MidiFile
 from model.music import MusicTimeline
@@ -11,6 +11,11 @@ class Playback(Protocol):
     def play(self) -> None | threading.Thread: ...
     def pause(self) -> None: ...
     def stop(self) -> None: ...
+
+
+@runtime_checkable
+class _ClosablePlayback(Protocol):
+    def close(self) -> None: ...
 
 
 class View(Protocol):
@@ -97,8 +102,9 @@ class PlaybackController:
         if self._playback is None:
             return
 
-        close = getattr(self._playback, 'close', None)
-        if callable(close):
+        if isinstance(self._playback, _ClosablePlayback):
+            self._playback.close()
+        elif callable(close := getattr(self._playback, 'close', None)):
             close()
         else:
             self._playback.stop()

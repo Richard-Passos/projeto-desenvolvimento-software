@@ -1,13 +1,13 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import Enum, auto
+from enum import Enum, StrEnum, auto
 
 from model.midi_file import MidiFile
 from model.player import Player
 from utils.error import Error
 
 
-class TipoEventoMusical(Enum):
+class TipoEventoMusical(StrEnum):
     DEFINIR_INSTRUMENTO = "definir_instrumento"
     TOCAR_NOTA = "tocar_nota"
     PARAR_NOTA = "parar_nota"
@@ -16,7 +16,7 @@ class TipoEventoMusical(Enum):
 @dataclass(frozen=True)
 class EventoMusical:
     tempo_em_segundos: float
-    tipo: str
+    tipo: TipoEventoMusical | str
     canal: int
     nota_midi: int | None = None
     volume: int = 100
@@ -63,6 +63,9 @@ class Playback:
     def stop(self) -> None:
         self._player.stop()
         self._state = PlaybackState.STOPPED
+
+    def close(self) -> None:
+        self.stop()
 
     def position(self) -> float:
         return self._player.position()
