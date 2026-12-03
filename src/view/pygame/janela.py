@@ -98,15 +98,26 @@ class JanelaPrincipalView:
 
     def atualizar_relogio_piano_roll(self, dt: float) -> float:
         if self._audio_clock is None:
-            return self.piano_roll.avancar(dt, self.transporte.bpm)
-        playing, paused, pos = self._audio_clock()
-        return self.piano_roll.sincronizar_audio(
-            playing=playing,
-            paused=paused,
-            position_seconds=pos,
-            dt=dt,
-            fallback_bpm=self.transporte.bpm,
+            beat = self.piano_roll.avancar(dt, self.transporte.bpm)
+            tempo = self.piano_roll.tempo_atual_segundos()
+        else:
+            playing, paused, pos = self._audio_clock()
+            beat = self.piano_roll.sincronizar_audio(
+                playing=playing,
+                paused=paused,
+                position_seconds=pos,
+                dt=dt,
+                fallback_bpm=self.transporte.bpm,
+            )
+            tempo = (
+                pos
+                if (playing or paused) and pos is not None
+                else self.piano_roll.tempo_atual_segundos()
+            )
+        self.transporte.sincronizar_tempo(
+            tempo, self.piano_roll.duracao_total_segundos()
         )
+        return beat
 
     def sincronizar_voz(
         self, voz: int, *, volume: int, oitava: int, instrumento: int
@@ -147,9 +158,9 @@ class StaticBackgroundView:
     ABRIR_TXT_AREA = Retangulo(1034, 95, 41, 41)
     SALVAR_TXT_AREA = Retangulo(1076, 95, 41, 41)
     EXPORTAR_MIDI_AREA = Retangulo(1119, 95, 41, 41)
-    EDITOR_TEXTO_AREA = Retangulo(55, 150, 1110, 240)
-    EDITOR_TEXTO_X = 70
-    EDITOR_TEXTO_TOPO = 175
+    EDITOR_TEXTO_AREA = Retangulo(62, 192, 1092, 194)
+    EDITOR_TEXTO_X = 72
+    EDITOR_TEXTO_TOPO = 200
     EDITOR_LINHA_ALTURA = 42
     VOZ_ROLL_ESQUERDA = 152
     VOZ_ROLL_LARGURA = 1014
@@ -231,11 +242,11 @@ class StaticBackgroundView:
             Hitbox('salvar_txt', self.SALVAR_TXT_AREA, barra_superior.salvar_txt),
             Hitbox('exportar_midi', self.EXPORTAR_MIDI_AREA, barra_superior.exportar_midi),
             Hitbox('editor_texto', self.EDITOR_TEXTO_AREA, lambda: None),
-            Hitbox('copiar_texto', Retangulo(1040, 155, 38, 42), editor.solicitar_copia),
-            Hitbox('colar_texto', Retangulo(1080, 155, 38, 42), editor.solicitar_colagem),
-            Hitbox('limpar_texto', Retangulo(1120, 155, 38, 42), editor.solicitar_limpeza),
+            Hitbox('copiar_texto', Retangulo(1040, 155, 38, 34), editor.solicitar_copia),
+            Hitbox('colar_texto', Retangulo(1080, 155, 38, 34), editor.solicitar_colagem),
+            Hitbox('limpar_texto', Retangulo(1120, 155, 38, 34), editor.solicitar_limpeza),
             Hitbox('stop', Retangulo(62, 968, 34, 36), transporte.stop),
-            Hitbox('play', Retangulo(110, 946, 82, 82), transporte.play),
+            Hitbox('play', Circulo(153, 982, 39), transporte.play),
             Hitbox('pause', Retangulo(210, 968, 38, 40), transporte.pause),
             Hitbox('volume_global_menos', Circulo(1256, 983, 15), lambda: transporte.alterar_volume(-10)),
             Hitbox('volume_global_mais', Circulo(1359, 983, 15), lambda: transporte.alterar_volume(10)),

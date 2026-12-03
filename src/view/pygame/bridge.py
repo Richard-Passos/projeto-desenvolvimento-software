@@ -328,6 +328,7 @@ class PygameViewBridge(IViewObserver):
     def _handle_stop(self) -> None:
         self._call(self._on_stop)
         self._janela.piano_roll.parar_reproducao()
+        self._janela.transporte.sincronizar_tempo(0.0, 0.0)
 
     def _handle_play(self) -> None:
         text = self._janela.texto()

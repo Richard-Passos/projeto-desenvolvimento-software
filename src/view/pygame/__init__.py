@@ -1,3 +1,4 @@
+from .barra_tempo import BarraTempoMusicalRenderer, ComponenteOverlayPygame
 from .clipboard import ClipboardPygame
 from .janela import JanelaPrincipalView
 from .loop import ConfiguracaoAplicacao, LoopPygame
@@ -11,7 +12,9 @@ from .voice_roll import (
 )
 
 __all__ = [
+    'BarraTempoMusicalRenderer',
     'ClipboardPygame',
+    'ComponenteOverlayPygame',
     'ConfiguracaoAplicacao',
     'JanelaPrincipalView',
     'LoopPygame',

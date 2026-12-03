@@ -85,9 +85,10 @@ def resource_directory() -> Path:
 
 
 def resolve_soundfont(explicit_path: str | Path | None = None) -> Path | None:
-    candidates: list[Path] = []
     if explicit_path is not None:
-        candidates.append(Path(explicit_path))
+        candidate = Path(explicit_path)
+        return candidate if candidate.is_file() else None
+    candidates: list[Path] = []
     if env_path := os.environ.get('SOUNDFONT_PATH'):
         candidates.append(Path(env_path))
     candidates.append(application_directory() / 'GeneralUser-GS' / 'GeneralUser-GS.sf2')

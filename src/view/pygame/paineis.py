@@ -135,9 +135,22 @@ class PainelReprodutorView(_EmissorEventos):
     def __init__(self, observer: Observer = None) -> None:
         super().__init__(observer)
         self.progresso = 0.0
+        self.tempo_segundos = 0.0
         self.bpm = 120
         self.volume = 100
         self.oitava = 4
+
+    def sincronizar_tempo(self, tempo_segundos: float, duracao_total: float) -> None:
+        self.tempo_segundos = max(0.0, tempo_segundos)
+        self.progresso = (
+            min(1.0, self.tempo_segundos / duracao_total)
+            if duracao_total > 0.0
+            else 0.0
+        )
+
+    def texto_timer(self) -> str:
+        minutos, segundos = divmod(int(self.tempo_segundos), 60)
+        return f'{minutos:02d}:{segundos:02d}'
 
     def play(self) -> None:
         self._emitir('PLAY_PRESSIONADO', {})

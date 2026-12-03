@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pygame
 
+from .barra_tempo import BarraTempoMusicalRenderer, ComponenteOverlayPygame
 from .hitboxes import Circulo
 from .janela import JanelaPrincipalView
 from .voice_roll import VoiceRollRenderer
@@ -46,6 +47,9 @@ class RenderizadorPygame:
         self._deslocamento_horizontal = 0
         self._deslocamento_nome = 0
         self.voice_roll = VoiceRollRenderer()
+        self.overlays: tuple[ComponenteOverlayPygame, ...] = (
+            BarraTempoMusicalRenderer(janela, self._obter_fonte),
+        )
 
     @staticmethod
     def _resolver_calibri() -> str:
@@ -108,6 +112,8 @@ class RenderizadorPygame:
         self._desenhar_piano_roll(tela, s, mx, my)
         self._desenhar_valores_controles(tela, s, mx, my)
         self._desenhar_resumo_vozes(tela, s, mx, my)
+        for overlay in self.overlays:
+            overlay.desenhar(tela, s, mx, my)
         self._desenhar_estado(tela, s, mx, my)
 
     @staticmethod
@@ -226,7 +232,7 @@ class RenderizadorPygame:
         )
 
         x_base = round(mx + fundo.EDITOR_TEXTO_X * s)
-        largura_visivel = max(1, area.right - x_base)
+        largura_visivel = max(1, area.right - x_base - round(8 * s))
         px_cursor = self.fonte_pequena.size(texto_cursor[:coluna_cursor])[0]
         self._deslocamento_horizontal = self._ajustar_rolagem_horizontal(
             self._deslocamento_horizontal,
