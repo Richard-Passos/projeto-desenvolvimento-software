@@ -86,8 +86,5 @@ class CamadaHitboxes:
                 return hitbox
         return None
 
-    def nomes(self) -> tuple[str, ...]:
-        return tuple(hitbox.nome for hitbox in self._hitboxes)
-
     def __iter__(self) -> Iterator[Hitbox]:
         return iter(self._hitboxes)

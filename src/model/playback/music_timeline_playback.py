@@ -16,6 +16,9 @@ class _EventPlayer(Protocol):
     def pause(self) -> None: ...
     def resume(self) -> None: ...
     def stop(self) -> None: ...
+    def position(self) -> float: ...
+    def playing(self) -> bool: ...
+    def paused(self) -> bool: ...
     def close(self) -> None: ...
 
 
@@ -55,31 +58,13 @@ class MusicTimelineFluidSynthPlayback:
         self._player.stop()
 
     def position(self) -> float:
-        fn = getattr(self._player, 'position', None)
-        if callable(fn):
-            value = fn()
-            if isinstance(value, (int, float)):
-                return float(value)
-        return 0.0
+        return self._player.position()
 
     def playing(self) -> bool:
-        fn = getattr(self._player, 'playing', None)
-        if callable(fn):
-            value = fn()
-            if isinstance(value, bool):
-                return value
-        return False
+        return self._player.playing()
 
     def paused(self) -> bool:
-        fn = getattr(self._player, 'paused', None)
-        if callable(fn):
-            value = fn()
-            if isinstance(value, bool):
-                return value
-        return False
-
-    def stopped(self) -> bool:
-        return not self.playing() and not self.paused()
+        return self._player.paused()
 
     def close(self) -> None:
         if self._close_player_on_close:

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-import math
 import os
 import sys
 import threading
@@ -81,7 +80,6 @@ class FluidSynthEventPlayer:
     def play(self, events: Iterable[EventoMusical]) -> threading.Thread:
         self._ensure_open()
         sequence = tuple(events)
-        self._validate_events(sequence)
 
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
@@ -248,17 +246,13 @@ class FluidSynthEventPlayer:
         from model.playback import TipoEventoMusical
 
         if event.tipo == TipoEventoMusical.DEFINIR_INSTRUMENTO.value:
-            if event.id_midi is None:
-                raise ValueError("Instrument event is missing its MIDI program.")
-            self._synth.program_change(event.canal, event.id_midi)
+            if event.id_midi is not None:
+                self._synth.program_change(event.canal, event.id_midi)
         elif event.tipo == TipoEventoMusical.TOCAR_NOTA.value:
-            if event.nota_midi is None:
-                raise ValueError("Note-on event is missing its MIDI pitch.")
-            self._synth.noteon(event.canal, event.nota_midi, event.volume)
-            self._active_notes[(event.canal, event.nota_midi)] = event.volume
-        else:
-            if event.nota_midi is None:
-                raise ValueError("Note-off event is missing its MIDI pitch.")
+            if event.nota_midi is not None:
+                self._synth.noteon(event.canal, event.nota_midi, event.volume)
+                self._active_notes[(event.canal, event.nota_midi)] = event.volume
+        elif event.nota_midi is not None:
             self._synth.noteoff(event.canal, event.nota_midi)
             self._active_notes.pop((event.canal, event.nota_midi), None)
 
@@ -267,42 +261,6 @@ class FluidSynthEventPlayer:
             self._synth.noteoff(channel, pitch)
         if not preserve:
             self._active_notes.clear()
-
-    @staticmethod
-    def _validate_events(events: tuple[EventoMusical, ...]) -> None:
-        from model.playback import TipoEventoMusical
-
-        previous_time = -1.0
-        valid_types = {event.value for event in TipoEventoMusical}
-        for event in events:
-            if (
-                not math.isfinite(event.tempo_em_segundos)
-                or event.tempo_em_segundos < 0
-            ):
-                raise ValueError('Event times must be finite and non-negative.')
-            if event.tempo_em_segundos < previous_time:
-                raise ValueError('FluidSynth events must be ordered by time.')
-            if event.tipo not in valid_types:
-                raise ValueError(f'Unknown FluidSynth event type: {event.tipo}')
-            if event.canal not in range(4):
-                raise ValueError('FluidSynth channel must be between 0 and 3.')
-            if event.nota_midi is not None and event.nota_midi not in range(128):
-                raise ValueError('MIDI pitch must be between 0 and 127.')
-            if event.id_midi is not None and event.id_midi not in range(128):
-                raise ValueError('MIDI program must be between 0 and 127.')
-            if event.volume not in range(128):
-                raise ValueError('MIDI volume must be between 0 and 127.')
-            if (
-                event.tipo == TipoEventoMusical.DEFINIR_INSTRUMENTO.value
-                and event.id_midi is None
-            ):
-                raise ValueError('Instrument event is missing its MIDI program.')
-            if (
-                event.tipo != TipoEventoMusical.DEFINIR_INSTRUMENTO.value
-                and event.nota_midi is None
-            ):
-                raise ValueError('Note event is missing its MIDI pitch.')
-            previous_time = event.tempo_em_segundos
 
     def _create_synth(
         self, native_library_directory: str | Path | None

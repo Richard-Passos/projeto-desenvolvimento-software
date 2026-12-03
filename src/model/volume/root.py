@@ -23,9 +23,6 @@ class Volume:
     def double(self) -> Volume:
         return Volume(min(self._value * 2, self.MAX))
 
-    def halve(self) -> Volume:
-        return Volume(max(self._value // 2, self.MIN))
-
     @classmethod
     def in_range(cls, value: int) -> bool:
         return cls.MIN <= value <= cls.MAX

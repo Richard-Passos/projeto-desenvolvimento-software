@@ -76,12 +76,6 @@ class MusicControl:
         control.set_voice(voice.with_(volume=voice.volume().double()))
         self.clear_action()
 
-    def halve_volume(self) -> None:
-        control = self.voice_control()
-        voice = control.voice()
-        control.set_voice(voice.with_(volume=voice.volume().halve()))
-        self.clear_action()
-
     def shift_instrument(self, amount: int) -> None:
         id = self.voice_control().voice().instrument().id() + amount
         id = min(Instrument.MAX, max(id, Instrument.MIN))

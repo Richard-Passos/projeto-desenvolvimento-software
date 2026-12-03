@@ -47,15 +47,6 @@ class TestVolume(unittest.TestCase):
         volume = Volume(Volume.MAX)
         self.assertEqual(volume.double().value(), Volume.MAX)
 
-    def test_halve_rounds_down_and_preserves_original_value(self) -> None:
-        halved = self._volume.halve()
-        self.assertEqual(halved.value(), self._value // 2)
-        self.assertEqual(self._volume.value(), self._value)
-
-    def test_halve_keeps_minimum_volume_at_the_limit(self) -> None:
-        volume = Volume(Volume.MIN)
-        self.assertEqual(volume.halve().value(), Volume.MIN)
-
 
 if __name__ == '__main__':
     unittest.main()

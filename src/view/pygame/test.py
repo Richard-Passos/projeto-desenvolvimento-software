@@ -3,7 +3,7 @@ import unittest
 
 import pygame
 
-from view import ApplicationView, EventData, IViewObserver
+from view import EventData, IViewObserver
 from view.pygame.janela import JanelaPrincipalView
 from view.pygame.renderizador import RenderizadorPygame
 from view.pygame.voice_roll import (
@@ -29,16 +29,15 @@ class TestPygameView(unittest.TestCase):
         self._janela = JanelaPrincipalView(self._observer)
 
     def test_satisfies_application_view_contract(self) -> None:
-        view: ApplicationView = self._janela
-        view.definir_texto('C:2 D:2')
-        self.assertEqual(view.texto(), 'C:2 D:2')
-        view.inserir_texto_cursor(' E:2')
-        self.assertEqual(view.texto(), 'C:2 D:2 E:2')
-        view.selecionar_voz(2)
+        self._janela.definir_texto('C:2 D:2')
+        self.assertEqual(self._janela.texto(), 'C:2 D:2')
+        self._janela.inserir_texto_cursor(' E:2')
+        self.assertEqual(self._janela.texto(), 'C:2 D:2 E:2')
+        self._janela.selecionar_voz(2)
         self.assertEqual(self._janela.vozes.voz_ativa, 2)
-        view.selecionar_instrumento(2, 40)
+        self._janela.sincronizar_voz(2, volume=90, oitava=5, instrumento=40)
         self.assertEqual(self._janela.vozes.voz(2).estado.instrumento, 40)
-        view.definir_status('OK')
+        self._janela.definir_status('OK')
         self.assertEqual(self._janela.status, 'OK')
 
     def test_editor_cursor_and_selection(self) -> None:

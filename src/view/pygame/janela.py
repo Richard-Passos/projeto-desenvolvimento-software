@@ -16,13 +16,13 @@ from .paineis import (
 )
 from .voice_roll import PainelPianoRollView, RollBpmTimeline, RollNote
 
-type AudioClockSensor = Callable[[], tuple[bool | None, bool | None, float | None]]
+type AudioClockSensor = Callable[[], tuple[bool, bool, float | None]]
 
 CAMINHO_BACKGROUND = Path(__file__).with_name('Static_Background.png')
 
 
 class JanelaPrincipalView:
-    """Main view container implementing ApplicationView."""
+    """Main view container coordinating UI panels."""
 
     def __init__(self, observer: Observer = None) -> None:
         self.observer = observer
@@ -55,17 +55,8 @@ class JanelaPrincipalView:
     def selecionar_voz(self, voz: int) -> None:
         self.vozes.selecionar_voz(voz)
 
-    def selecionar_instrumento(self, voz: int, instrumento: int) -> None:
-        self.vozes.voz(voz).selecionar_instrumento(instrumento)
-
     def texto(self) -> str:
         return self.editor.texto()
-
-    def copiar_texto(self) -> str:
-        return self.editor.copiar_texto()
-
-    def colar_texto(self, texto: str) -> None:
-        self.editor.colar_texto(texto)
 
     def limpar_texto(self) -> None:
         self.editor.limpar_texto()
@@ -74,7 +65,7 @@ class JanelaPrincipalView:
         self.editor.definir_texto(texto)
 
     def definir_nome_arquivo(self, nome: str) -> None:
-        self.barra_superior.definir_nome_arquivo(nome)
+        self.barra_superior.nome_arquivo = nome
 
     def nome_arquivo(self) -> str:
         return self.barra_superior.nome_arquivo
@@ -106,9 +97,9 @@ class JanelaPrincipalView:
         self.piano_roll.definir_dados(notas, bpm_timeline)
 
     def atualizar_relogio_piano_roll(self, dt: float) -> float:
-        playing, paused, pos = (
-            self._audio_clock() if self._audio_clock is not None else (None, None, None)
-        )
+        if self._audio_clock is None:
+            return self.piano_roll.avancar(dt, self.transporte.bpm)
+        playing, paused, pos = self._audio_clock()
         return self.piano_roll.sincronizar_audio(
             playing=playing,
             paused=paused,
@@ -134,12 +125,16 @@ class JanelaPrincipalView:
     def processar_clique(
         self, x: float, y: float, largura: int = 1920, altura: int = 1080
     ) -> str | None:
-        return self.background.processar_clique(x, y, largura, altura)
+        return self.background.hitboxes.clicar(
+            *self.background.coordenadas_imagem(x, y, largura, altura)
+        )
 
     def nome_hitbox_em(
         self, x: float, y: float, largura: int = 1920, altura: int = 1080
     ) -> str | None:
-        return self.background.nome_hitbox_em(x, y, largura, altura)
+        return self.background.hitboxes.nome_em(
+            *self.background.coordenadas_imagem(x, y, largura, altura)
+        )
 
 
 class StaticBackgroundView:
@@ -192,16 +187,6 @@ class StaticBackgroundView:
         self.linha_rolagem_instrumentos = 0
         self.hitboxes = CamadaHitboxes()
         self._criar_hitboxes()
-
-    def processar_clique(
-        self, x: float, y: float, largura: int, altura: int
-    ) -> str | None:
-        return self.hitboxes.clicar(*self.coordenadas_imagem(x, y, largura, altura))
-
-    def nome_hitbox_em(
-        self, x: float, y: float, largura: int, altura: int
-    ) -> str | None:
-        return self.hitboxes.nome_em(*self.coordenadas_imagem(x, y, largura, altura))
 
     def escala_e_margem(self, largura: int, altura: int) -> tuple[float, float, float]:
         if largura <= 0 or altura <= 0:

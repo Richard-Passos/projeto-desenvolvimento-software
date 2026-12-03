@@ -35,9 +35,6 @@ class BarraSuperiorView(_EmissorEventos):
     def nome_arquivo(self, nome: str) -> None:
         self.campo_nome.definir_texto(nome)
 
-    def definir_nome_arquivo(self, nome: str) -> None:
-        self.nome_arquivo = nome
-
     def definir_observer(self, observer: Observer) -> None:
         super().definir_observer(observer)
         self.campo_nome.definir_observer(observer)
@@ -78,9 +75,6 @@ class ComponenteVozUI(_EmissorEventos):
             'PARAMETRO_VOZ_ALTERADO',
             {'voz': self.voz, 'parametro': parametro, 'valor': valor, 'delta': delta},
         )
-
-    def selecionar_instrumento(self, instrumento: int) -> None:
-        self.estado.instrumento = instrumento
 
     def sincronizar(self, *, volume: int, oitava: int, instrumento: int) -> None:
         self.estado.volume = volume
@@ -125,9 +119,6 @@ class PainelInstrumentosView(_EmissorEventos):
         self.instrumento(programa_midi)
         self.instrumento_selecionado = programa_midi
         self._emitir('INST_SELECIONADO', {'instrumento': programa_midi})
-
-    def nome_selecionado(self) -> str:
-        return self.instrumento(self.instrumento_selecionado).name()
 
     def instrumento(self, programa_midi: int) -> InstrumentItem:
         item = self._colecao.get(programa_midi)

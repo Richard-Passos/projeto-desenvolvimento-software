@@ -189,9 +189,6 @@ class WiredApplication:
     exporter: ExporterController
     audio_backend: _SharedFluidSynthBackend | None = None
 
-    def save_session(self) -> bool:
-        return self.bridge.save_session()
-
     def close(self) -> None:
         try:
             self.bridge.save_session()

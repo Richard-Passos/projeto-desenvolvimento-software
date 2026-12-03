@@ -52,10 +52,10 @@ class TestPlaybackController(unittest.TestCase):
         self._controller.load(self._file)
         self._controller.load_music(self._music)
 
-        self._playback.stop.assert_called_once()
+        self._playback.close.assert_called_once()
 
     def test_loading_new_music_closes_a_fluid_synth_playback(self) -> None:
-        playback = Mock(spec=['play', 'pause', 'stop', 'close'])
+        playback = Mock(spec=Playback)
         self._music_creator.return_value = playback
         self._controller.load_music(self._music)
 

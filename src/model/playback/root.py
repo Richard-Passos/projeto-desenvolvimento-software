@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum, StrEnum, auto
 
@@ -21,10 +20,6 @@ class EventoMusical:
     nota_midi: int | None = None
     volume: int = 100
     id_midi: int | None = None
-
-
-type EventoMusicalMapping = Mapping[str, float | int | str | None]
-type EventoMusicalInput = EventoMusical | EventoMusicalMapping
 
 
 class PlaybackState(Enum):
@@ -78,9 +73,6 @@ class Playback:
 
     def paused(self) -> bool:
         return self.state() is PlaybackState.PAUSED
-
-    def stopped(self) -> bool:
-        return self.state() is PlaybackState.STOPPED
 
     def state(self) -> PlaybackState:
         ended = self._state is PlaybackState.PLAYING and not self._player.busy()

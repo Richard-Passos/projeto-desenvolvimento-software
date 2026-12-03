@@ -31,7 +31,27 @@ class TestBootstrapIntegration(unittest.TestCase):
         self._clipboard = _MemoryClipboard()
         self._played_timelines: list[MusicTimeline] = []
         self._played_midis: list[MidiFile] = []
-        self._active_playback = Mock(spec=['play', 'pause', 'stop', 'close'])
+        self._active_playback = Mock(spec=Playback)
+        self._active_playback.playing.return_value = False
+        self._active_playback.paused.return_value = False
+        self._active_playback.position.return_value = 0.0
+        self._active_playback.play.side_effect = self._set_playing
+        self._active_playback.pause.side_effect = self._set_paused
+        self._active_playback.stop.side_effect = self._set_stopped
+        self._active_playback.close.side_effect = self._set_stopped
+
+    def _set_playing(self) -> None:
+        self._active_playback.playing.return_value = True
+        self._active_playback.paused.return_value = False
+
+    def _set_paused(self) -> None:
+        self._active_playback.playing.return_value = False
+        self._active_playback.paused.return_value = True
+
+    def _set_stopped(self) -> None:
+        self._active_playback.playing.return_value = False
+        self._active_playback.paused.return_value = False
+        self._active_playback.position.return_value = 0.0
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -403,6 +423,7 @@ class TestBootstrapIntegration(unittest.TestCase):
 
         app.janela.transporte.play()
         self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.PLAYING)
+        self._active_playback.position.return_value = 0.5
         app.janela.atualizar_relogio_piano_roll(0.5)
         self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 1.0, places=5)
 

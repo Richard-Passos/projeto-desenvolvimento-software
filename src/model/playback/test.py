@@ -63,7 +63,6 @@ class TestPlayback(unittest.TestCase):
     def test_loads_the_file_and_starts_stopped(self) -> None:
         self._player.load.assert_called_once_with(self._path.full())
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
-        self.assertTrue(self._playback.stopped())
 
     def test_raises_an_error_when_the_player_cannot_load_the_file(self) -> None:
         self._player.load.return_value = False
@@ -93,7 +92,6 @@ class TestPlayback(unittest.TestCase):
         self._player.pause.assert_called_once_with()
         self.assertTrue(self._playback.paused())
         self.assertFalse(self._playback.playing())
-        self.assertFalse(self._playback.stopped())
 
     def test_play_resumes_paused_playback(self) -> None:
         self._playback.play()

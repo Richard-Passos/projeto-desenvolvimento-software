@@ -1,6 +1,6 @@
 import threading
 from collections.abc import Callable
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 from model.midi_file import MidiFile
 from model.music import MusicTimeline
@@ -11,11 +11,10 @@ class Playback(Protocol):
     def play(self) -> None | threading.Thread: ...
     def pause(self) -> None: ...
     def stop(self) -> None: ...
-
-
-@runtime_checkable
-class _ClosablePlayback(Protocol):
     def close(self) -> None: ...
+    def position(self) -> float: ...
+    def playing(self) -> bool: ...
+    def paused(self) -> bool: ...
 
 
 class View(Protocol):
@@ -96,49 +95,21 @@ class PlaybackController:
             self._no_playback_error()
 
     def position(self) -> float | None:
-        if self._playback is None:
-            return None
-        fn = getattr(self._playback, 'position', None)
-        if callable(fn):
-            val = fn()
-            if isinstance(val, (int, float)):
-                return float(val)
-        return None
+        return None if self._playback is None else self._playback.position()
 
-    def is_playing(self) -> bool | None:
-        if self._playback is None:
-            return False
-        fn = getattr(self._playback, 'playing', None)
-        if callable(fn):
-            val = fn()
-            if isinstance(val, bool):
-                return val
-        return None
+    def is_playing(self) -> bool:
+        return self._playback is not None and self._playback.playing()
 
-    def is_paused(self) -> bool | None:
-        if self._playback is None:
-            return False
-        fn = getattr(self._playback, 'paused', None)
-        if callable(fn):
-            val = fn()
-            if isinstance(val, bool):
-                return val
-        return None
+    def is_paused(self) -> bool:
+        return self._playback is not None and self._playback.paused()
 
     def close(self) -> None:
         self._release_playback()
 
     def _release_playback(self) -> None:
-        if self._playback is None:
-            return
-
-        if isinstance(self._playback, _ClosablePlayback):
+        if self._playback is not None:
             self._playback.close()
-        elif callable(close := getattr(self._playback, 'close', None)):
-            close()
-        else:
-            self._playback.stop()
-        self._playback = None
+            self._playback = None
 
     def _no_playback_error(self) -> None:
         self._feedback.show_error(

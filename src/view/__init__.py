@@ -4,10 +4,9 @@ from .pygame.voice_roll import (
     RollPlaybackState,
     VoiceRollRenderer,
 )
-from .root import ApplicationView, EventData, IViewObserver, Observer
+from .root import EventData, IViewObserver, Observer
 
 __all__ = [
-    "ApplicationView",
     "EventData",
     "IViewObserver",
     "Observer",

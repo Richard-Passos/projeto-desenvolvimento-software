@@ -128,11 +128,6 @@ class PainelPianoRollView:
             raise ValueError('A voz deve estar entre 0 e 3.')
         return tuple(self._voices[voice_index])
 
-    def todas_as_notas(self) -> tuple[RollNote, ...]:
-        return tuple(
-            note for bucket in self._voices for note in bucket
-        )
-
     def bpm_timeline(self) -> RollBpmTimeline:
         return self._bpm_timeline
 
@@ -142,12 +137,7 @@ class PainelPianoRollView:
     def current_beat(self) -> float:
         return self._current_beat
 
-    def definir_current_beat(self, beat: float) -> None:
-        self._current_beat = max(0.0, float(beat))
-
     def active_bpm(self, fallback_bpm: int = 120) -> int:
-        if not self._bpm_timeline.changes:
-            return fallback_bpm
         return self._bpm_timeline.get_at(self._current_beat)
 
     def scroll_speed_px_per_sec(
@@ -183,13 +173,13 @@ class PainelPianoRollView:
     def sincronizar_audio(
         self,
         *,
-        playing: bool | None,
-        paused: bool | None,
+        playing: bool,
+        paused: bool,
         position_seconds: float | None,
         dt: float,
         fallback_bpm: int = 120,
     ) -> float:
-        if playing is True:
+        if playing:
             self._state = RollPlaybackState.PLAYING
             if position_seconds is not None:
                 self._current_beat = self._bpm_timeline.beat_at_seconds(
@@ -197,22 +187,14 @@ class PainelPianoRollView:
                 )
             else:
                 self.avancar(dt, fallback_bpm)
-        elif paused is True:
+        elif paused:
             self._state = RollPlaybackState.PAUSED
             if position_seconds is not None:
                 self._current_beat = self._bpm_timeline.beat_at_seconds(
                     max(0.0, position_seconds)
                 )
-        elif playing is False and paused is False:
-            self.parar_reproducao()
         else:
-            self.avancar(dt, fallback_bpm)
-            if (
-                self._state == RollPlaybackState.PLAYING
-                and self._total_beats > 0.0
-                and self._current_beat >= self._total_beats
-            ):
-                self.parar_reproducao()
+            self.parar_reproducao()
         return self._current_beat
 
 
