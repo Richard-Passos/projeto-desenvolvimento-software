@@ -33,6 +33,9 @@ class Path(ABC):
     def full(self) -> str:
         return str(self._path)
 
+    def __str__(self) -> str:
+        return self.name()
+
     @abstractmethod
     def extension(self) -> str: ...
 

@@ -31,10 +31,6 @@ class TestMusicCommands(unittest.TestCase):
         music.VolumeDoubleCommand(self._handler).execute()
         self._handler.double_volume.assert_called_once_with()
 
-    def test_volume_halve_command_halves_the_volume(self) -> None:
-        music.VolumeHalveCommand(self._handler).execute()
-        self._handler.halve_volume.assert_called_once_with()
-
     def test_note_add_command_forwards_the_note_id_and_duration(self) -> None:
         music.NoteAddCommand(self._handler, NoteId.C, 4).execute()
         self._handler.add_note.assert_called_once_with(NoteId.C, 4)

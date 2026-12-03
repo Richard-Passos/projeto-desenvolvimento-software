@@ -11,7 +11,7 @@ class VoiceControl:
     """Manage a voice's notes, instruments, and current playback time."""
 
     def __init__(self, voice: Voice) -> None:
-        self._time: int = 0
+        self._time: float = 0.0
         self._voice = voice
         self._notes = Timeline[Note]()
         self._instruments = Timeline[Instrument](voice.instrument())
@@ -22,10 +22,10 @@ class VoiceControl:
     def voice(self) -> Voice:
         return self._voice
 
-    def time(self) -> int:
+    def time(self) -> float:
         return self._time
 
-    def rest(self, duration: int) -> None:
+    def rest(self, duration: float) -> None:
         """Advance the current time by the given duration.
 
         Raises:
@@ -47,8 +47,9 @@ class VoiceControl:
             raise NonPositiveDurationError(duration)
 
         voice = self._voice
-        self._notes.set(self.time(), Note(id, duration, voice.volume(), voice.octave()))
-        self.rest(duration)
+        note = Note(id, duration, voice.volume(), voice.octave())
+        self._notes.set(self.time(), note)
+        self.rest(note.beats())
 
     def add_instrument(self, instrument: Instrument) -> None:
         """Set the instrument starting at the current time."""
@@ -59,4 +60,4 @@ class VoiceControl:
         self._voice = voice
 
 
-class NonPositiveDurationError(Error[int]): ...
+class NonPositiveDurationError(Error[float]): ...

@@ -23,14 +23,6 @@ class TextLimiter:
         if self._cols <= 0:
             raise NonPositiveColsError(self._cols)
 
-    def fits(self, text: str) -> bool:
-        """Check whether text satisfies the configured line and character limits."""
-        lines = text.splitlines()
-
-        return len(lines) <= self._rows and all(
-            len(line) <= self._cols for line in lines
-        )
-
     def rows(self) -> int:
         return self._rows
 

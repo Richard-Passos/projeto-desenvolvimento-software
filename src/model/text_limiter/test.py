@@ -31,18 +31,6 @@ class TestTextLimiter(unittest.TestCase):
         with self.assertRaises(NonPositiveColsError):
             TextLimiter(cols=-1)
 
-    def test_accepts_empty_text(self) -> None:
-        self.assertTrue(self._limits.fits(''))
-
-    def test_accepts_text_at_both_limits(self) -> None:
-        self.assertTrue(self._limits.fits('abc\ndef'))
-
-    def test_rejects_text_with_one_extra_line(self) -> None:
-        self.assertFalse(self._limits.fits('a\nb\nc'))
-
-    def test_rejects_text_when_only_one_line_is_too_long(self) -> None:
-        self.assertFalse(self._limits.fits('abc\ndefg'))
-
 
 if __name__ == '__main__':
     unittest.main()

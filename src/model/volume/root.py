@@ -33,10 +33,6 @@ class Volume:
         """Double the volume, up to the maximum value."""
         return Volume(min(self._value * 2, self.MAX))
 
-    def halve(self) -> Volume:
-        """Halve the volume, down to the minimum value."""
-        return Volume(max(self._value // 2, self.MIN))
-
     @classmethod
     def in_range(cls, value: int) -> bool:
         return cls.MIN <= value <= cls.MAX

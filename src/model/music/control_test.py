@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from model.bpm import Bpm
 from model.instrument import InstrumentId
@@ -44,58 +44,58 @@ class TestMusicControl(unittest.TestCase):
         self.assertIs(third, voices[0])
 
     def test_rest_adds_rest_to_voice(self) -> None:
-        self._voice.rest = Mock()
+        rest = self.enterContext(patch.object(self._voice, 'rest'))
         self._control.rest(2)
-        self._voice.rest.assert_called_once_with(2)
+        rest.assert_called_once_with(2)
 
     def test_add_note_adds_note_to_voice(self) -> None:
         note_id = next(iter(NoteId))
-        self._voice.add_note = Mock()
+        add_note = self.enterContext(patch.object(self._voice, 'add_note'))
         self._control.add_note(note_id, 2)
-        self._voice.add_note.assert_called_once_with(note_id, 2)
+        add_note.assert_called_once_with(note_id, 2)
 
     def test_redo_repeats_last_note(self) -> None:
         note_id = next(iter(NoteId))
-        self._voice.add_note = Mock()
+        add_note = self.enterContext(patch.object(self._voice, 'add_note'))
 
         self._control.add_note(note_id, 2)
-        self._voice.add_note.reset_mock()
+        add_note.reset_mock()
         self._control.redo()
 
-        self._voice.add_note.assert_called_once_with(note_id, 2)
+        add_note.assert_called_once_with(note_id, 2)
 
     def test_redo_adds_default_rest_without_previous_action(self) -> None:
-        self._voice.rest = Mock()
+        rest = self.enterContext(patch.object(self._voice, 'rest'))
         self._control.redo()
-        self._voice.rest.assert_called_once_with(1)
+        rest.assert_called_once_with(1)
 
     def test_redo_repeats_most_recent_note(self) -> None:
         first_note, second_note = list(NoteId)[:2]
-        self._voice.add_note = Mock()
+        add_note = self.enterContext(patch.object(self._voice, 'add_note'))
 
         self._control.add_note(first_note, 2)
         self._control.add_note(second_note, 3)
         self._control.redo()
 
-        self.assertEqual(self._voice.add_note.call_args.args, (second_note, 3))
+        self.assertEqual(add_note.call_args.args, (second_note, 3))
 
     def test_add_bpm_clears_previous_note_action(self) -> None:
         note_id = next(iter(NoteId))
-        self._voice.add_note = Mock()
-        self._voice.rest = Mock()
+        self.enterContext(patch.object(self._voice, 'add_note'))
+        rest = self.enterContext(patch.object(self._voice, 'rest'))
 
         self._control.add_note(note_id, 2)
         self._control.add_bpm(Mock(spec=Bpm))
         self._control.redo()
 
-        self._voice.rest.assert_called_once_with(1)
+        rest.assert_called_once_with(1)
 
     def test_add_instrument_updates_voice(self) -> None:
-        self._voice.add_instrument = Mock()
+        add_instrument = self.enterContext(patch.object(self._voice, 'add_instrument'))
 
         self._control.add_instrument(InstrumentId.BRIGHT_ACOUSTIC_PIANO)
 
-        instrument = self._voice.add_instrument.call_args.args[0]
+        instrument = add_instrument.call_args.args[0]
         self.assertEqual(
             instrument.id(),
             InstrumentId.BRIGHT_ACOUSTIC_PIANO,

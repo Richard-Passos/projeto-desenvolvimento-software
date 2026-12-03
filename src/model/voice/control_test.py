@@ -47,7 +47,7 @@ class TestVoiceControl(unittest.TestCase):
         self._control.add_note(NoteId.C, 1)
 
         self.assertIsInstance(self._control.timeline().notes().get(3), Note)
-        self.assertEqual(self._control.time(), 4)
+        self.assertEqual(self._control.time(), 7.0)
 
     def test_add_note_rejects_zero_duration(self) -> None:
         with self.assertRaises(NonPositiveDurationError):

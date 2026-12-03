@@ -1,6 +1,7 @@
 import unittest
 
 from .root import Bpm, BpmOutOfRangeError
+from utils.error import OutOfRangeError
 
 
 # IA Code
@@ -36,6 +37,17 @@ class TestBpm(unittest.TestCase):
 
     def test_decrease_stops_at_limit(self) -> None:
         self.assertEqual(Bpm(Bpm.MIN).decrease().value(), Bpm.MIN)
+
+    def test_supports_a_custom_step_without_changing_remote_keyword_api(self) -> None:
+        bpm = Bpm(value=120, step=5)
+
+        self.assertEqual(bpm.increase().value(), 125)
+        self.assertEqual(bpm.decrease().value(), 115)
+        self.assertEqual(bpm.value(), 120)
+
+    def test_specific_range_error_remains_catchable_as_shared_error(self) -> None:
+        with self.assertRaises(OutOfRangeError):
+            Bpm(Bpm.MIN - 1)
 
 
 if __name__ == '__main__':

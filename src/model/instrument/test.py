@@ -1,6 +1,8 @@
 import unittest
 
-from .root import Instrument, InstrumentId
+from .collection import default_instrument_collection
+from .root import Instrument, InstrumentId, InstrumentOutOfRangeError
+from utils.error import OutOfRangeError
 
 
 # IA Code
@@ -15,6 +17,30 @@ class TestInstrument(unittest.TestCase):
         instrument_id = InstrumentId.BRIGHT_ACOUSTIC_PIANO
         instrument = Instrument(instrument_id)
         self.assertIs(instrument.id(), instrument_id)
+
+    def test_accepts_an_integer_program_id(self) -> None:
+        self.assertEqual(Instrument(42).id(), 42)
+
+    def test_rejects_program_ids_outside_the_general_midi_range(self) -> None:
+        with self.assertRaises(InstrumentOutOfRangeError):
+            Instrument(Instrument.MIN - 1)
+        with self.assertRaises(InstrumentOutOfRangeError):
+            Instrument(Instrument.MAX + 1)
+
+    def test_range_error_remains_catchable_as_shared_error(self) -> None:
+        with self.assertRaises(OutOfRangeError):
+            Instrument(Instrument.MAX + 1)
+
+
+class TestInstrumentCatalog(unittest.TestCase):
+    def test_builds_compatible_instrument_collection(self) -> None:
+        collection = default_instrument_collection()
+        self.assertEqual(len(collection), 128)
+        item = collection.get(InstrumentId.VIOLIN)
+        self.assertIsNotNone(item)
+        assert item is not None
+        self.assertEqual(item.name(), 'Violin')
+        self.assertEqual(item.instrument().id(), InstrumentId.VIOLIN)
 
 
 if __name__ == '__main__':

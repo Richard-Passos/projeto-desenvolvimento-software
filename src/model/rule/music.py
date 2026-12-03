@@ -59,9 +59,14 @@ class InstrumentShiftRule(CreatorRule[int]):
 
 class InstrumentAddRule(CreatorRule[InstrumentId]):
     MAP: ClassVar = {
-        r'!': InstrumentId.TANGO_ACCORDION,
-        r',': InstrumentId.AGOGO,
-        r'[;13579]': InstrumentId.TUBULAR_BELLS,
+        '!': InstrumentId.TANGO_ACCORDION,
+        ',': InstrumentId.AGOGO,
+        ';': InstrumentId.TUBULAR_BELLS,
+        '1': InstrumentId.TUBULAR_BELLS,
+        '3': InstrumentId.TUBULAR_BELLS,
+        '5': InstrumentId.TUBULAR_BELLS,
+        '7': InstrumentId.TUBULAR_BELLS,
+        '9': InstrumentId.TUBULAR_BELLS,
     }
 
     def pattern(self) -> str:

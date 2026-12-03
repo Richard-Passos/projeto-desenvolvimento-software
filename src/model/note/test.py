@@ -29,6 +29,7 @@ class TestNote(unittest.TestCase):
             duration = i + 1
             note = Note(NoteId.C, duration, self._volume, self._octave)
             self.assertEqual(note.duration(), expected)
+            self.assertEqual(note.beats(), expected * Note.BEATS_PER_WHOLE_NOTE)
 
     def test_rejects_durations_outside_the_limits(self) -> None:
         with self.assertRaises(DurationOutOfRangeError):
@@ -42,6 +43,17 @@ class TestNote(unittest.TestCase):
 
         self.assertEqual(self._note.pitch(), 72)
         self._octave.pitch.assert_called_once_with(NoteId.C.value)
+
+    def test_midi_pitch_offsets_semitones_from_default_octave(self) -> None:
+        self.assertEqual(
+            Note(NoteId.C, 1, self._volume, Octave(4)).midi_pitch(), 60
+        )
+        self.assertEqual(
+            Note(NoteId.C, 1, self._volume, Octave(5)).midi_pitch(), 72
+        )
+        self.assertEqual(
+            Note(NoteId.C, 1, self._volume, Octave(3)).midi_pitch(), 48
+        )
 
     def test_with_no_changes_returns_a_copy_with_the_same_values(self) -> None:
         copy = self._note.with_()

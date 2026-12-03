@@ -1,8 +1,25 @@
-from enum import Enum, auto
+from dataclasses import dataclass
+from enum import Enum, StrEnum, auto
 
 from model.midi_file import MidiFile
 from model.player import Player, PlayerError
 from utils.error import Error
+
+
+class TipoEventoMusical(StrEnum):
+    DEFINIR_INSTRUMENTO = "definir_instrumento"
+    TOCAR_NOTA = "tocar_nota"
+    PARAR_NOTA = "parar_nota"
+
+
+@dataclass(frozen=True)
+class EventoMusical:
+    tempo_em_segundos: float
+    tipo: TipoEventoMusical | str
+    canal: int
+    nota_midi: int | None = None
+    volume: int = 100
+    id_midi: int | None = None
 
 
 class PlaybackState(Enum):
@@ -73,6 +90,9 @@ class Playback:
         self._player.stop()
         self._state = PlaybackState.STOPPED
 
+    def close(self) -> None:
+        self.stop()
+
     def position(self) -> float:
         return self._player.position()
 
@@ -84,9 +104,6 @@ class Playback:
 
     def paused(self) -> bool:
         return self.state() is PlaybackState.PAUSED
-
-    def stopped(self) -> bool:
-        return self.state() is PlaybackState.STOPPED
 
     def state(self) -> PlaybackState:
         """Return the current state and detect when the track ends."""

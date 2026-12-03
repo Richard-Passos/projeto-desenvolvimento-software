@@ -26,8 +26,8 @@ class TestMidiFileGenerator(unittest.TestCase):
 
     def _voice_with_note(self) -> Mock:
         note = Mock(spec=Note)
-        note.pitch.return_value = 60
-        note.duration.return_value = 1
+        note.midi_pitch.return_value = 60
+        note.beats.return_value = 1
         note.volume.return_value.value.return_value = 80
 
         voice = Mock()

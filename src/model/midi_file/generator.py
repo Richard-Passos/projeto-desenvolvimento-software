@@ -15,6 +15,7 @@ class MidiFileGenerator:
     TRACK: int = 0
 
     def __init__(self, midi_file: midiutil.MIDIFile | None = None) -> None:
+        self._injected_file = midi_file
         self._file = midi_file or midiutil.MIDIFile()
         self._duration: float = 0
 
@@ -24,6 +25,13 @@ class MidiFileGenerator:
         Raises:
             NonPositiveDurationError: If the generated duration is zero or negative.
         """
+        self._file = (
+            self._injected_file
+            if self._injected_file is not None
+            else midiutil.MIDIFile()
+        )
+        self._duration = 0
+
         for start, bpm in music.bpms():
             self._add_bpm(start, bpm)
 
@@ -37,10 +45,10 @@ class MidiFileGenerator:
         self._save(path.full())
         return MidiFile(path, self._duration)
 
-    def _add_bpm(self, start: int, bpm: Bpm) -> None:
+    def _add_bpm(self, start: float, bpm: Bpm) -> None:
         self._file.addTempo(self.TRACK, start, bpm.value())
 
-    def _add_instrument(self, channel: int, start: int, instrument: Instrument) -> None:
+    def _add_instrument(self, channel: int, start: float, instrument: Instrument) -> None:
         self._file.addProgramChange(
             tracknum=self.TRACK,
             channel=channel,
@@ -48,16 +56,18 @@ class MidiFileGenerator:
             program=instrument.id(),
         )
 
-    def _add_note(self, channel: int, start: int, note: Note) -> None:
+    def _add_note(self, channel: int, start: float, note: Note) -> None:
+        pitch = max(0, min(127, note.midi_pitch()))
+        duration = note.beats()
         self._file.addNote(
             track=self.TRACK,
             channel=channel,
-            pitch=note.pitch(),
+            pitch=pitch,
             time=start,
-            duration=note.duration(),
+            duration=duration,
             volume=note.volume().value(),
         )
-        self._duration = max(self._duration, start + note.duration())
+        self._duration = max(self._duration, start + duration)
 
     def _save(self, path: str) -> None:
         with open(path, 'wb') as file:

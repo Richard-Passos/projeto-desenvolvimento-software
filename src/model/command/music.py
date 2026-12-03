@@ -26,10 +26,6 @@ class VolumeDoubler(Protocol):
     def double_volume(self) -> None: ...
 
 
-class VolumeHalver(Protocol):
-    def halve_volume(self) -> None: ...
-
-
 class NoteAdder(Protocol):
     def add_note(self, id: NoteId, duration: int) -> None: ...
 
@@ -56,7 +52,6 @@ class MusicControl(
     InstrumentAdder,
     InstrumentShifter,
     VolumeDoubler,
-    VolumeHalver,
     NoteAdder,
     OctaveRaiser,
     OctaveLowerer,
@@ -107,14 +102,6 @@ class VolumeDoubleCommand(Command):
 
     def execute(self) -> None:
         self._handler.double_volume()
-
-
-class VolumeHalveCommand(Command):
-    def __init__(self, handler: VolumeHalver) -> None:
-        self._handler = handler
-
-    def execute(self) -> None:
-        self._handler.halve_volume()
 
 
 class NoteAddCommand(Command):

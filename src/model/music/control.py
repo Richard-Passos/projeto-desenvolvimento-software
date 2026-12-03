@@ -18,14 +18,18 @@ class MusicControl:
 
     def __init__(self, music: Music) -> None:
         self._music = music
+        self._index: int = -1
         self._last_action: Action | None = None
-        self.clear()
+        self._bpms = Timeline[Bpm](self._music.bpm())
+        self._cycle = cycle(self._music.voices())
+        self._voices: list[VoiceControl] = []
 
     def timeline(self) -> MusicTimeline:
         voices = [voice.timeline() for voice in self._voices]
+        self._index = -1
         return MusicTimeline(self._bpms, voices)
 
-    def rest(self, duration: int) -> None:
+    def rest(self, duration: float) -> None:
         self.voice_control().rest(duration)
 
     def redo(self) -> None:
@@ -36,6 +40,8 @@ class MusicControl:
             self._last_action()
 
     def bpm(self) -> Bpm:
+        if self._index < 0:
+            return self._music.bpm()
         return self._bpms.get(self.voice_control().time()) or self._music.bpm()
 
     def voice_control(self) -> VoiceControl:
@@ -47,14 +53,18 @@ class MusicControl:
         self._voices.append(VoiceControl(next_voice))
 
     def add_bpm(self, bpm: Bpm) -> None:
-        self._bpms.set(self.voice_control().time(), bpm)
+        if self._index < 0:
+            self._music = self._music.with_(bpm=bpm)
+            self._bpms.set(0, bpm)
+        else:
+            self._bpms.set(self.voice_control().time(), bpm)
         self.clear_action()
 
     def add_note(self, id: NoteId, duration: int) -> None:
         self.voice_control().add_note(id, duration)
         self._last_action = lambda: self.add_note(id, duration)
 
-    def add_instrument(self, id: InstrumentId) -> None:
+    def add_instrument(self, id: int | InstrumentId) -> None:
         self.voice_control().add_instrument(Instrument(id))
         self.clear_action()
 
@@ -68,12 +78,6 @@ class MusicControl:
         control = self.voice_control()
         voice = control.voice()
         control.set_voice(voice.with_(volume=voice.volume().double()))
-        self.clear_action()
-
-    def halve_volume(self) -> None:
-        control = self.voice_control()
-        voice = control.voice()
-        control.set_voice(voice.with_(volume=voice.volume().halve()))
         self.clear_action()
 
     def shift_instrument(self, amount: int) -> None:
@@ -98,7 +102,8 @@ class MusicControl:
 
     def clear(self) -> None:
         """Reset the active voice selection and restore the original voices."""
-        self._index: int = -1
+        self._index = -1
+        self._last_action = None
         self._bpms = Timeline[Bpm](self._music.bpm())
         self._cycle = cycle(self._music.voices())
-        self._voices: list[VoiceControl] = []
+        self._voices = []
