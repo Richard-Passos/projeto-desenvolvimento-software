@@ -10,6 +10,7 @@ build/
 dist/
 *.spec
 *.exe
+!GeradorMusical.exe
 
 # Ambiente virtual
 .venv/
@@ -20,7 +21,5 @@ venv/
 .env
 .env.*
 !.env.example
-dados/
-GeneralUser-GS/
-fluidsynth-*/
-*.sf2
+dados/*
+!dados/mr_saxobeat_artesanal.txt
