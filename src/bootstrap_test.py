@@ -426,15 +426,26 @@ class TestBootstrapIntegration(unittest.TestCase):
         self._active_playback.position.return_value = 0.5
         app.janela.atualizar_relogio_piano_roll(0.5)
         self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 1.0, places=5)
+        self.assertGreater(app.janela.transporte.progresso, 0.2)
+        self.assertEqual(app.janela.transporte.texto_timer(), '00:00')
+
+        self._active_playback.position.return_value = 1.5
+        app.janela.atualizar_relogio_piano_roll(1.0)
+        self.assertEqual(app.janela.transporte.texto_timer(), '00:01')
+        progresso_pausado = app.janela.transporte.progresso
 
         app.janela.transporte.pause()
         self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.PAUSED)
         app.janela.atualizar_relogio_piano_roll(0.5)
-        self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 1.0, places=5)
+        self.assertAlmostEqual(app.janela.piano_roll.current_beat(), 3.0, places=5)
+        self.assertEqual(app.janela.transporte.progresso, progresso_pausado)
+        self.assertEqual(app.janela.transporte.texto_timer(), '00:01')
 
         app.janela.transporte.stop()
         self.assertEqual(app.janela.piano_roll.estado(), RollPlaybackState.STOPPED)
         self.assertEqual(app.janela.piano_roll.current_beat(), 0.0)
+        self.assertEqual(app.janela.transporte.progresso, 0.0)
+        self.assertEqual(app.janela.transporte.texto_timer(), '00:00')
 
 
 if __name__ == '__main__':

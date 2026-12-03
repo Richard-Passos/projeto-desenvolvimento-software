@@ -137,6 +137,12 @@ class PainelPianoRollView:
     def current_beat(self) -> float:
         return self._current_beat
 
+    def duracao_total_segundos(self) -> float:
+        return self._bpm_timeline.seconds_at_beat(self._total_beats)
+
+    def tempo_atual_segundos(self) -> float:
+        return self._bpm_timeline.seconds_at_beat(self._current_beat)
+
     def active_bpm(self, fallback_bpm: int = 120) -> int:
         return self._bpm_timeline.get_at(self._current_beat)
 

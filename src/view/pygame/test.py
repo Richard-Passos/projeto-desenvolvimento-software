@@ -4,6 +4,8 @@ import unittest
 import pygame
 
 from view import EventData, IViewObserver
+from view.pygame.barra_tempo import BarraTempoMusicalRenderer
+from view.pygame.hitboxes import Circulo
 from view.pygame.janela import JanelaPrincipalView
 from view.pygame.renderizador import RenderizadorPygame
 from view.pygame.voice_roll import (
@@ -74,9 +76,22 @@ class TestPygameView(unittest.TestCase):
         )
 
     def test_transport_and_voice_hitboxes_emit_expected_events(self) -> None:
-        self.assertEqual(self._janela.processar_clique(150, 980), 'play')
+        play_hitbox = next(
+            h for h in self._janela.background.hitboxes if h.nome == 'play'
+        )
+        self.assertEqual(play_hitbox.area, Circulo(153, 982, 39))
+        self.assertIsNone(self._janela.nome_hitbox_em(112, 948))
+        self.assertEqual(self._janela.processar_clique(153, 982), 'play')
         self.assertEqual(self._janela.processar_clique(1588, 982), 'bpm_global_mais')
         self.assertEqual(self._janela.processar_clique(1691, 615), 'voz_0_oitava_mais')
+        editor_area = self._janela.background.EDITOR_TEXTO_AREA
+        self.assertGreater(editor_area.esquerda, 58)
+        self.assertLess(editor_area.esquerda + editor_area.largura, 1158)
+        self.assertGreater(editor_area.topo, 189)
+        self.assertEqual(self._janela.nome_hitbox_em(1055, 170), 'copiar_texto')
+        self.assertIsNone(self._janela.nome_hitbox_em(57, 250))
+        self.assertIsNone(self._janela.nome_hitbox_em(1160, 250))
+        self.assertEqual(self._janela.nome_hitbox_em(500, 220), 'editor_texto')
         tipos = [tipo for tipo, _ in self._observer.eventos]
         self.assertEqual(
             tipos,
@@ -272,6 +287,60 @@ class TestPygameView(unittest.TestCase):
         self.assertNotIn('import model', source)
         self.assertNotIn('from controller', source)
         self.assertNotIn('import controller', source)
+
+    def test_timeline_bar_and_timer_render_and_sync(self) -> None:
+        transporte = self._janela.transporte
+        self.assertEqual(transporte.progresso, 0.0)
+        self.assertEqual(transporte.texto_timer(), '00:00')
+
+        transporte.sincronizar_tempo(12.0, 48.0)
+        self.assertAlmostEqual(transporte.progresso, 0.25, places=6)
+        self.assertEqual(transporte.texto_timer(), '00:12')
+
+        transporte.sincronizar_tempo(65.0, 60.0)
+        self.assertEqual(transporte.progresso, 1.0)
+        self.assertEqual(transporte.texto_timer(), '01:05')
+
+        transporte.sincronizar_tempo(24.0, 48.0)
+        pygame.font.init()
+        try:
+            renderizador = RenderizadorPygame(self._janela)
+            renderizador._atualizar_fontes(1.0)
+            barra = BarraTempoMusicalRenderer(self._janela, renderizador._obter_fonte)
+            tela = pygame.Surface((1920, 1080))
+            tela.fill((0, 0, 0))
+            barra.desenhar(tela, 1.0, 0, 0)
+
+            y = BarraTempoMusicalRenderer.Y_CENTRO
+            x_mid = BarraTempoMusicalRenderer.X_INICIO + round(
+                (BarraTempoMusicalRenderer.X_FIM - BarraTempoMusicalRenderer.X_INICIO) * 0.5
+            )
+            self.assertEqual(
+                tela.get_at((BarraTempoMusicalRenderer.X_INICIO, y))[:3],
+                BarraTempoMusicalRenderer.COR_VERDE,
+            )
+            self.assertEqual(
+                tela.get_at((x_mid, y - 8))[:3],
+                BarraTempoMusicalRenderer.COR_VERDE,
+            )
+            self.assertEqual(
+                tela.get_at((x_mid + 40, y))[:3],
+                BarraTempoMusicalRenderer.COR_LINHA_BASE,
+            )
+            self.assertEqual(
+                tela.get_at((BarraTempoMusicalRenderer.X_FIM, y))[:3],
+                BarraTempoMusicalRenderer.COR_PONTO_FINAL,
+            )
+            timer_green = any(
+                tela.get_at((x, y))[:3] == BarraTempoMusicalRenderer.COR_VERDE
+                for x in range(
+                    BarraTempoMusicalRenderer.X_TIMER,
+                    BarraTempoMusicalRenderer.X_TIMER + 60,
+                )
+            )
+            self.assertTrue(timer_green)
+        finally:
+            pygame.font.quit()
 
 
 if __name__ == '__main__':
