@@ -4,7 +4,7 @@ from typing import Protocol
 
 from model.midi_file import MidiFile
 from model.music import MusicTimeline
-from model.playback import LoadFailedError
+from model.playback import LoadFailedError, PlayerError
 
 
 class Playback(Protocol):
@@ -29,7 +29,7 @@ class Feedback(Protocol):
 
 
 class PlaybackController:
-    """Handles MIDI playback controls, reporting load failures"""
+    """Handles MIDI playback controls, reporting load and player failures."""
 
     def __init__(
         self,
@@ -77,22 +77,31 @@ class PlaybackController:
             )
 
     def play(self) -> None:
-        if self._playback:
-            self._playback.play()
-        else:
+        if self._playback is None:
             self._no_playback_error()
+            return
+        try:
+            self._playback.play()
+        except PlayerError:
+            self._player_error('reproduzir')
 
     def pause(self) -> None:
-        if self._playback:
-            self._playback.pause()
-        else:
+        if self._playback is None:
             self._no_playback_error()
+            return
+        try:
+            self._playback.pause()
+        except PlayerError:
+            self._player_error('pausar')
 
     def stop(self) -> None:
-        if self._playback:
-            self._playback.stop()
-        else:
+        if self._playback is None:
             self._no_playback_error()
+            return
+        try:
+            self._playback.stop()
+        except PlayerError:
+            self._player_error('parar')
 
     def position(self) -> float | None:
         return None if self._playback is None else self._playback.position()
@@ -114,4 +123,9 @@ class PlaybackController:
     def _no_playback_error(self) -> None:
         self._feedback.show_error(
             'Nenhuma música carregada. Gere uma música para usar os controles de reprodução.'
+        )
+
+    def _player_error(self, action: str) -> None:
+        self._feedback.show_error(
+            f'Não foi possível {action} a música. Tente novamente.'
         )

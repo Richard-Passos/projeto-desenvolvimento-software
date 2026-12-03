@@ -1,11 +1,11 @@
 from typing import Protocol
 
+from model.instrument import InstrumentId
 from model.note import NoteId
 
 from .root import Command
 
 
-# TODO tests
 class BpmIncreaser(Protocol):
     def increase_bpm(self) -> None: ...
 
@@ -15,7 +15,7 @@ class BpmDecreaser(Protocol):
 
 
 class InstrumentAdder(Protocol):
-    def add_instrument(self, id: int) -> None: ...
+    def add_instrument(self, id: InstrumentId) -> None: ...
 
 
 class InstrumentShifter(Protocol):
@@ -58,7 +58,8 @@ class MusicControl(
     RestInserter,
     RedoHandler,
     Protocol,
-): ...
+):
+    """Define the operations available for controlling a music composition."""
 
 
 class BpmIncreaseCommand(Command):
@@ -78,7 +79,7 @@ class BpmDecreaseCommand(Command):
 
 
 class InstrumentAddCommand(Command):
-    def __init__(self, handler: InstrumentAdder, id: int) -> None:
+    def __init__(self, handler: InstrumentAdder, id: InstrumentId) -> None:
         self._handler = handler
         self._id = id
 

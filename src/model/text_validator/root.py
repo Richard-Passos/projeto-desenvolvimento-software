@@ -9,15 +9,18 @@ type End = int
 type Errors = list[tuple[Row, Start, End]]
 
 
-class Matcher(Protocol):
+class Rule(Protocol):
     def match(self, text: str) -> Match | None: ...
 
 
 class TextValidator:
-    def __init__(self, matchers: Sequence[Matcher]) -> None:
-        self._matchers = matchers
+    """Identify invalid text regions using rules."""
+
+    def __init__(self, rules: Sequence[Rule]) -> None:
+        self._rules = rules
 
     def validate(self, text: str) -> Errors:
+        """Return the positions of invalid text regions."""
         errors: Errors = []
 
         for row, content in enumerate(text.splitlines()):
@@ -55,8 +58,8 @@ class TextValidator:
         return right
 
     def _match(self, text: str) -> Match | None:
-        for matcher in self._matchers:
-            if match := matcher.match(text):
+        for rule in self._rules:
+            if match := rule.match(text):
                 return match
 
         return None

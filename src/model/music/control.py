@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from itertools import cycle
 
 from model.bpm import Bpm
 from model.instrument import Instrument, InstrumentId
@@ -12,16 +13,16 @@ from .timeline import MusicTimeline
 type Action = Callable[[], None]
 
 
-# TODO tests
 class MusicControl:
-    """Coordinates music operations and notifies changes."""
+    """Coordinate music operations and track the last repeatable action."""
 
     def __init__(self, music: Music) -> None:
         self._music = music
         self._index: int = -1
-        self._bpms = Timeline[Bpm](music.bpm())
-        self._voices = [VoiceControl(voice) for voice in music.voices()]
         self._last_action: Action | None = None
+        self._bpms = Timeline[Bpm](self._music.bpm())
+        self._cycle = cycle(self._music.voices())
+        self._voices: list[VoiceControl] = []
 
     def timeline(self) -> MusicTimeline:
         voices = [voice.timeline() for voice in self._voices]
@@ -32,6 +33,7 @@ class MusicControl:
         self.voice_control().rest(duration)
 
     def redo(self) -> None:
+        """Repeat the last repeatable action, or insert a rest if none exists."""
         if self._last_action is None:
             self.rest(1)
         else:
@@ -46,7 +48,9 @@ class MusicControl:
         return self._voices[self._index]
 
     def add_voice(self) -> None:
-        self._index = (self._index + 1) % len(self._voices)
+        self._index += 1
+        next_voice = next(self._cycle)
+        self._voices.append(VoiceControl(next_voice))
 
     def add_bpm(self, bpm: Bpm) -> None:
         if self._index < 0:
@@ -80,7 +84,6 @@ class MusicControl:
         id = self.voice_control().voice().instrument().id() + amount
         id = min(Instrument.MAX, max(id, Instrument.MIN))
         self.add_instrument(InstrumentId(id))
-        self.clear_action()
 
     def up_octave(self) -> None:
         control = self.voice_control()
@@ -97,8 +100,10 @@ class MusicControl:
     def clear_action(self) -> None:
         self._last_action = None
 
-    def clear_voices(self) -> None:
+    def clear(self) -> None:
+        """Reset the active voice selection and restore the original voices."""
         self._index = -1
         self._last_action = None
         self._bpms = Timeline[Bpm](self._music.bpm())
-        self._voices = [VoiceControl(voice) for voice in self._music.voices()]
+        self._cycle = cycle(self._music.voices())
+        self._voices = []

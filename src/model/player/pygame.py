@@ -2,11 +2,13 @@ from typing import Protocol
 
 import pygame
 
-from .root import Player
+from .root import Player, PlayerError
 
 
-class _MusicBackend(Protocol):
-    def load(self, filename: str, /) -> None: ...
+class PygameMusic(Protocol):
+    """Describe the pygame music operations used by PygamePlayer."""
+
+    def load(self, path: str, /) -> None: ...
     def play(self) -> None: ...
     def pause(self) -> None: ...
     def unpause(self) -> None: ...
@@ -16,31 +18,47 @@ class _MusicBackend(Protocol):
 
 
 class PygamePlayer(Player):
-    def __init__(self, music: _MusicBackend) -> None:
+    def __init__(self, music: PygameMusic) -> None:
         self._music = music
 
-    def load(self, path: str) -> bool:
+    def load(self, path: str) -> None:
         try:
             self._music.load(path)
         except FileNotFoundError, pygame.error:
-            return False
-
-        return True
+            raise PlayerError()
 
     def play(self) -> None:
-        self._music.play()
+        try:
+            self._music.play()
+        except pygame.error:
+            raise PlayerError()
 
     def pause(self) -> None:
-        self._music.pause()
+        try:
+            self._music.pause()
+        except pygame.error:
+            raise PlayerError()
 
     def unpause(self) -> None:
-        self._music.unpause()
+        try:
+            self._music.unpause()
+        except pygame.error:
+            raise PlayerError()
 
     def stop(self) -> None:
-        self._music.stop()
+        try:
+            self._music.stop()
+        except pygame.error:
+            raise PlayerError()
 
     def position(self) -> float:
-        return max(self._music.get_pos(), 0) / 1000
+        try:
+            return max(self._music.get_pos(), 0) / 1000
+        except pygame.error:
+            return 0.0
 
     def busy(self) -> bool:
-        return self._music.get_busy()
+        try:
+            return self._music.get_busy()
+        except pygame.error:
+            return False

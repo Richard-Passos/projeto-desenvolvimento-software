@@ -5,7 +5,15 @@ from utils.error import ExpectError
 
 
 class Path(ABC):
+    """Represent a file path with a required extension."""
+
     def __init__(self, path: str) -> None:
+        """Create a path and validate its file extension.
+
+        Raises:
+            NoExtensionError: If the path has no file extension.
+            InvalidExtensionError: If the file extension does not match the expected extension.
+        """
         target = pathlib.Path(path)
 
         if not target.suffix:

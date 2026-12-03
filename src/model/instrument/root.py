@@ -3,8 +3,9 @@ from enum import IntEnum
 from utils.error import OutOfRangeError
 
 
-# IA Mapped
 class InstrumentId(IntEnum):
+    """AI General MIDI instrument mapping."""
+
     # Piano
     ACOUSTIC_GRAND_PIANO = 0
     BRIGHT_ACOUSTIC_PIANO = 1
@@ -167,6 +168,8 @@ class InstrumentId(IntEnum):
 
 
 class Instrument:
+    """Represent a musical instrument identified by its General MIDI program number."""
+
     MIN: int = 0
     MAX: int = len(InstrumentId) - 1
     COUNT: int = len(InstrumentId)
@@ -174,9 +177,9 @@ class Instrument:
     def __init__(self, id: int | InstrumentId) -> None:
         if not self.in_range(id):
             raise InstrumentOutOfRangeError(id, self.MIN, self.MAX)
-        self._id = int(id)
+        self._id = InstrumentId(id)
 
-    def id(self) -> int:
+    def id(self) -> InstrumentId:
         return self._id
 
     @classmethod

@@ -1,24 +1,49 @@
-from abc import ABC, abstractmethod
+from typing import Protocol
 
 
-class Player(ABC):
-    @abstractmethod
-    def load(self, path: str) -> bool: ...
+class PlayerError(Exception): ...
 
-    @abstractmethod
-    def play(self) -> None: ...
 
-    @abstractmethod
-    def pause(self) -> None: ...
+class Player(Protocol):
+    """Define how the application loads tracks and controls playback."""
 
-    @abstractmethod
-    def unpause(self) -> None: ...
+    def load(self, path: str) -> None:
+        """Load the track at the given path.
 
-    @abstractmethod
-    def stop(self) -> None: ...
+        Raises:
+            PlayerError: If the player cannot load the track.
+        """
 
-    @abstractmethod
-    def position(self) -> float: ...
+    def play(self) -> None:
+        """Start playback of the loaded track.
 
-    @abstractmethod
-    def busy(self) -> bool: ...
+        Raises:
+            PlayerError: If cannot play.
+        """
+
+    def pause(self) -> None:
+        """Pause playback.
+
+        Raises:
+            PlayerError: If cannot pause.
+        """
+
+    def unpause(self) -> None:
+        """Resume paused playback.
+
+        Raises:
+            PlayerError: If cannot resume.
+        """
+
+    def stop(self) -> None:
+        """Stop playback.
+
+        Raises:
+            PlayerError: If cannot stop.
+        """
+
+    def position(self) -> float:
+        """Return the playback position in seconds, or zero if no track is playing."""
+
+    def busy(self) -> bool:
+        """Return whether a track is actively playing."""

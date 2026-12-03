@@ -1,3 +1,5 @@
+from model.player import PlayerError
+
 from .music_timeline_adapter import MusicTimelineEventAdapter
 from .music_timeline_playback import MusicTimelineFluidSynthPlayback
 from .root import (
@@ -15,5 +17,6 @@ __all__ = [
     'MusicTimelineFluidSynthPlayback',
     'Playback',
     'PlaybackState',
+    'PlayerError',
     'TipoEventoMusical',
 ]

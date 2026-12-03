@@ -9,16 +9,27 @@ from model.path import MidiPath
 from .root import MidiFile
 
 
-# TODO tests
 class MidiFileGenerator:
+    """Generate MIDI files from a music timeline."""
+
     TRACK: int = 0
 
-    def __init__(self) -> None:
-        self._file = midiutil.MIDIFile()
+    def __init__(self, midi_file: midiutil.MIDIFile | None = None) -> None:
+        self._injected_file = midi_file
+        self._file = midi_file or midiutil.MIDIFile()
         self._duration: float = 0
 
     def generate(self, path: MidiPath, music: MusicTimeline) -> MidiFile:
-        self._file = midiutil.MIDIFile()
+        """Generate a MIDI file from a music timeline and save it to the given path.
+
+        Raises:
+            NonPositiveDurationError: If the generated duration is zero or negative.
+        """
+        self._file = (
+            self._injected_file
+            if self._injected_file is not None
+            else midiutil.MIDIFile()
+        )
         self._duration = 0
 
         for start, bpm in music.bpms():

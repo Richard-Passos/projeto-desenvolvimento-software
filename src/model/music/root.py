@@ -3,6 +3,8 @@ from model.voice import Voice, VoiceCollection
 
 
 class Music:
+    """Represent a music composition with a tempo and a collection of voices."""
+
     def __init__(self, bpm: Bpm, voices: VoiceCollection) -> None:
         self._bpm = bpm
         self._voices = voices
@@ -22,6 +24,7 @@ class Music:
         bpm: Bpm | None = None,
         voices: VoiceCollection | None = None,
     ) -> Music:
+        """Return a new music composition with the specified values replaced."""
         return Music(
             bpm=self._bpm if bpm is None else bpm,
             voices=self._voices if voices is None else voices,

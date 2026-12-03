@@ -11,8 +11,8 @@ from model.midi_file import MidiFile
 from model.music import MusicTimeline
 from model.note import Note, NoteId
 from model.octave import Octave
-from model.path import MidiPath
-from model.player import FluidSynthEventPlayer, Player
+from model.player import FluidSynthEventPlayer
+from model.player.root import Player, PlayerError
 from model.timeline import Timeline
 from model.voice import VoiceTimeline
 from model.volume import Volume
@@ -49,28 +49,52 @@ class _FakeSynthesizer:
 # IA Code
 class TestPlayback(unittest.TestCase):
     def setUp(self) -> None:
-        self._path = Mock(spec=MidiPath)
-        self._path.full.return_value = 'song.mid'
-        self._file = Mock(spec=MidiFile)
-        self._file.path.return_value = self._path
-
-        self._player = Mock(spec=Player)
-        self._player.load.return_value = True
+        self._player = Mock(spec_set=Player)
         self._player.busy.return_value = True
+        self._playback = Playback(self._player)
 
-        self._playback: Playback = Playback(self._file, self._player)
+    def _midi_file(self, path: str, duration: float) -> Mock:
+        file = Mock(spec_set=MidiFile)
+        file.path.return_value.full.return_value = path
+        file.duration.return_value = duration
+        return file
 
-    def test_loads_the_file_and_starts_stopped(self) -> None:
-        self._player.load.assert_called_once_with(self._path.full())
+    def _start_playback(self) -> None:
+        self._playback.load(self._midi_file('song.mid', 10.0))
+        self._playback.play()
+
+    def test_starts_stopped_with_zero_duration(self) -> None:
+        self.assertIs(self._playback.state(), PlaybackState.STOPPED)
+        self.assertEqual(self._playback.duration(), 0.0)
+        self._player.load.assert_not_called()
+
+    def test_load_updates_duration_and_stops_playback(self) -> None:
+        self._start_playback()
+        file = self._midi_file('next.mid', 24.5)
+
+        self._playback.load(file)
+
+        self._player.load.assert_called_with('next.mid')
+        self.assertEqual(self._playback.duration(), 24.5)
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
 
-    def test_raises_an_error_when_the_player_cannot_load_the_file(self) -> None:
-        self._player.load.return_value = False
+    def test_failed_load_raises_load_failed_error_and_keeps_the_current_track(
+        self,
+    ) -> None:
+        self._start_playback()
+        self._player.load.side_effect = PlayerError()
+        file = self._midi_file('invalid.mid', 20.0)
 
         with self.assertRaises(LoadFailedError):
-            Playback(self._file, self._player)
+            self._playback.load(file)
 
-    def test_play_starts_playback_only_once(self) -> None:
+        self.assertEqual(self._playback.duration(), 10.0)
+        self.assertTrue(self._playback.playing())
+        file.duration.assert_not_called()
+
+    def test_play_starts_the_player_only_once(self) -> None:
+        self._playback.load(self._midi_file('song.mid', 10.0))
+
         self._playback.play()
         self._playback.play()
 
@@ -78,14 +102,23 @@ class TestPlayback(unittest.TestCase):
         self._player.unpause.assert_not_called()
         self.assertTrue(self._playback.playing())
 
-    def test_pause_has_no_effect_when_stopped(self) -> None:
+    def test_failed_play_keeps_playback_stopped(self) -> None:
+        self._player.play.side_effect = PlayerError()
+
+        with self.assertRaises(PlayerError):
+            self._playback.play()
+
+        self.assertIs(self._playback.state(), PlaybackState.STOPPED)
+
+    def test_pause_does_nothing_when_stopped(self) -> None:
         self._playback.pause()
 
         self._player.pause.assert_not_called()
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
 
-    def test_pauses_playback_only_once(self) -> None:
-        self._playback.play()
+    def test_pause_pauses_the_player_only_once(self) -> None:
+        self._start_playback()
+
         self._playback.pause()
         self._playback.pause()
 
@@ -93,35 +126,68 @@ class TestPlayback(unittest.TestCase):
         self.assertTrue(self._playback.paused())
         self.assertFalse(self._playback.playing())
 
-    def test_play_resumes_paused_playback(self) -> None:
-        self._playback.play()
+    def test_failed_pause_keeps_playback_playing(self) -> None:
+        self._start_playback()
+        self._player.pause.side_effect = PlayerError()
+
+        with self.assertRaises(PlayerError):
+            self._playback.pause()
+
+        self.assertTrue(self._playback.playing())
+
+    def test_play_resumes_a_paused_track(self) -> None:
+        self._start_playback()
         self._playback.pause()
+
         self._playback.play()
 
         self._player.unpause.assert_called_once_with()
         self._player.play.assert_called_once_with()
         self.assertTrue(self._playback.playing())
 
-    def test_stops_the_player_and_sets_the_state_to_stopped(self) -> None:
-        self._playback.play()
+    def test_failed_resume_keeps_playback_paused(self) -> None:
+        self._start_playback()
+        self._playback.pause()
+        self._player.unpause.side_effect = PlayerError()
+
+        with self.assertRaises(PlayerError):
+            self._playback.play()
+
+        self.assertTrue(self._playback.paused())
+
+    def test_stop_stops_the_player(self) -> None:
+        self._start_playback()
+
         self._playback.stop()
 
         self._player.stop.assert_called_once_with()
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
 
-    def test_playback_becomes_stopped_when_the_player_finishes(self) -> None:
-        self._playback.play()
+    def test_failed_stop_keeps_playback_playing(self) -> None:
+        self._start_playback()
+        self._player.stop.side_effect = PlayerError()
+
+        with self.assertRaises(PlayerError):
+            self._playback.stop()
+
+        self.assertTrue(self._playback.playing())
+
+    def test_playback_stops_when_the_track_ends(self) -> None:
+        self._start_playback()
         self._player.busy.return_value = False
 
         self.assertIs(self._playback.state(), PlaybackState.STOPPED)
-        self.assertFalse(self._playback.playing())
 
-    def test_returns_the_player_position_and_file_duration(self) -> None:
+    def test_paused_track_stays_paused_when_the_player_is_idle(self) -> None:
+        self._start_playback()
+        self._playback.pause()
+        self._player.busy.return_value = False
+
+        self.assertTrue(self._playback.paused())
+
+    def test_position_returns_the_player_position(self) -> None:
         self._player.position.return_value = 2.5
-        self._file.duration.return_value = 10.0
-
         self.assertEqual(self._playback.position(), 2.5)
-        self.assertEqual(self._playback.duration(), 10.0)
 
 
 class TestMusicTimelineEventAdapter(unittest.TestCase):

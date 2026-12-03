@@ -7,7 +7,7 @@ from .root import TextValidator
 
 
 # IA Code
-class LiteralMatcher:
+class LiteralRule:
     def __init__(self, _pattern: str) -> None:
         self._pattern = _pattern
 
@@ -17,9 +17,7 @@ class LiteralMatcher:
 
 class TestTextValidator(unittest.TestCase):
     def setUp(self) -> None:
-        self._validator = TextValidator(
-            [LiteralMatcher(r'C:3'), LiteralMatcher(r'D:2')]
-        )
+        self._validator = TextValidator([LiteralRule(r'C:3'), LiteralRule(r'D:2')])
 
     def test_empty_text(self) -> None:
         self.assertEqual(self._validator.validate(''), [])

@@ -3,8 +3,9 @@ from collections.abc import Iterator
 from .root import Instrument, InstrumentId
 
 
-# TODO tests
 class InstrumentItem:
+    """Represent an instrument and its associated name."""
+
     def __init__(self, name: str, instrument: Instrument) -> None:
         self._name = name
         self._instrument = instrument
@@ -17,6 +18,8 @@ class InstrumentItem:
 
 
 class InstrumentCollection:
+    """Store and retrieve instruments by their ID."""
+
     def __init__(self) -> None:
         self._items: dict[int, InstrumentItem] = {}
 

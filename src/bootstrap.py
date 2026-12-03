@@ -232,7 +232,9 @@ def create_application(
 
             if not pygame.mixer.get_init():
                 pygame.mixer.init()
-            return MidiPlayback(midi_file, PygamePlayer(pygame.mixer.music))
+            playback = MidiPlayback(PygamePlayer(pygame.mixer.music))
+            playback.load(midi_file)
+            return playback
 
         midi_playback_creator = _create_pygame_midi
 
@@ -246,7 +248,7 @@ def create_application(
         try:
             return text_parser.parse(clipped)
         except (NoMatchError, VoiceNonPositiveDurationError):
-            music_control.clear_voices()
+            music_control.clear()
             return None
 
     janela = JanelaPrincipalView()

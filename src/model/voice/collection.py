@@ -6,6 +6,8 @@ from .root import Voice
 
 
 class VoiceCollection:
+    """Manage a collection of musical voices and their properties."""
+
     def __init__(self, voices: Sequence[Voice]) -> None:
         self._voices = list(voices)
 
@@ -13,22 +15,27 @@ class VoiceCollection:
         return self._voices
 
     def set_instrument(self, index: int, id: InstrumentId) -> None:
+        """Replace the instrument of the voice at the given index."""
         voice = self._voices[index]
         self._voices[index] = voice.with_(instrument=Instrument(id))
 
     def increase_volume(self, index: int) -> None:
+        """Increase the volume of the voice at the given index."""
         voice = self._voices[index]
         self._voices[index] = voice.with_(volume=voice.volume().increase())
 
     def decrease_volume(self, index: int) -> None:
+        """Decrease the volume of the voice at the given index."""
         voice = self._voices[index]
         self._voices[index] = voice.with_(volume=voice.volume().decrease())
 
     def up_octave(self, index: int) -> None:
+        """Raise the octave of the voice at the given index."""
         voice = self._voices[index]
         self._voices[index] = voice.with_(octave=voice.octave().up())
 
     def down_octave(self, index: int) -> None:
+        """Lower the octave of the voice at the given index."""
         voice = self._voices[index]
         if voice is None:
             return
