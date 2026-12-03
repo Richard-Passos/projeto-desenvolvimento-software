@@ -171,8 +171,10 @@ def default_music_rules(control: MusicControl) -> tuple[Rule, ...]:
 def default_voices() -> VoiceCollection:
     return VoiceCollection(
         [
-            Voice(Volume(100), Octave(4), Instrument(InstrumentId.ACOUSTIC_GRAND_PIANO))
-            for _ in range(4)
+            Voice(Volume(100), Octave(4), Instrument(InstrumentId.ACOUSTIC_GRAND_PIANO)),
+            Voice(Volume(80), Octave(3), Instrument(InstrumentId.AGOGO)),
+            Voice(Volume(60), Octave(2), Instrument(InstrumentId.ACCORDION)),
+            Voice(Volume(40), Octave(1), Instrument(InstrumentId.ALTO_SAX)),
         ]
     )
 
