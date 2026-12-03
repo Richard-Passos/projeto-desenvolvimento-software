@@ -31,12 +31,8 @@
   <h2>🎬 Demo</h2>
 </summary>
 
-<p>
-  Em breve! A demonstração interativa ainda está em desenvolvimento.
-</p>
-
 <img
-  src="./public/404.jpg"
+  src="./public/demo.jpg"
   alt="Ilustração indicando conteúdo em construção"
 />
 
